@@ -531,6 +531,13 @@ cd ~/picluster && make pxe-setup
 or **F12** (network boot) at once; choose **network boot (PXE, IPv4)**, not IPv6. The autoinstall runs by itself
 (10-15 minutes, nothing to type) and reboots into Ubuntu: you want a login prompt with `node-esp-2`. Then unplug
 monitor and keyboard. `PXE-E...`, "no boot file" or a timeout: `make pxe-setup` again, then retry.
+"An error occurred. Press enter to start a shell": `cat /var/log/installer/subiquity-traceback.txt`. On 28 Nov it
+was `KeyError: '/dev/sda1'` (the partition `path:` lines in host_vars only match partitions that already exist, so
+a blank disk fails); fixed in `fab01e21`.
+
+While node-esp-2 is out, node-esp-1 (about 94% CPU requests) has no room for Elasticsearch: it stays `Pending` and
+Fluentd crash-loops until node-esp-2 is back; Prometheus may land on a Pi. After the join, once Elasticsearch is
+`1/1`, delete the Prometheus pod so it moves back to amd64.
 
 ### 4.5 Join the cluster (pimaster)
 

@@ -432,9 +432,14 @@ Every command, in order: [disk-swap-plan.md](disk-swap-plan.md).
   join the descheduler moved `istiod`, envoy-gateway and both gateways to the empty node5 while Cilium was still
   starting: `lan-gateway` 0/2 for a few minutes, recovered by itself. Fix in the plan: cordon a new node until its
   DaemonSets run.
-- [ ] **node-esp-2** (task list 4): Elasticsearch/Prometheus to 1 copy, eviction, PXE reinstall, full OS upgrade,
-  join (cordon until its DaemonSets run), freqtrade `Running`, Elasticsearch/Prometheus back to 2 copies on
-  node-esp-2. node5 already swapped: no cordon/uncordon of node5. No app is scaled down.
+- [x] **node-esp-2** (task list 4, done 28 Nov, last of the 4): Elasticsearch/Prometheus to 1 copy, eviction,
+  PXE reinstall, full OS upgrade, join with cordon, Elasticsearch/Prometheus back to 2 copies on the mini PCs,
+  0 degraded, `DiskWornOut` silence expired. Lessons: the PXE autoinstall crashed on the blank disk
+  (`KeyError: '/dev/sda1'`: the partition `path:` lines in host_vars only match partitions that already exist;
+  removed in `fab01e21`, node-esp-1 has the same layout). With node-esp-2 drained, node-esp-1 (94% CPU requests) had
+  no room for Elasticsearch (Pending until node-esp-2 was back, Fluentd crash-looped meanwhile) and Prometheus went
+  to node6 (pod deleted after the join to put it back on amd64). The old MX500 shows "good" in CrystalDiskInfo only
+  because Lifetime Remaining wrapped to 247 (raw: 109% used, 1,754 uncorrectable).
 - [ ] **First Monday after each Pi swap:** `fstrim.timer` ran with no `reset`/`I/O error` (task list 6).
 - [ ] **Final replica check** (task list 6): Elasticsearch/Prometheus 2 on the mini PCs, Keycloak/Loki write 1,
   the rest 3, every Longhorn node schedulable. These are the same counts as before the swaps; nothing goes up with
