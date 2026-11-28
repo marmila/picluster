@@ -563,6 +563,20 @@ Replica auto-balance is off and scheduling stops at 90% (`storageMinimalAvailabl
 - [x] Unsubscribe the old triage ntfy topic in the phone app (the one replaced on 15 Nov). Done 2026-11-19.
 - [x] **Certificates:** `kubectl get certificate -A`. `pi-cluster-tls` renews around 7 Dec. 2026-11-19: all 6 Ready.
 - [ ] **Let's Encrypt automation** before February 2027.
+- [ ] **RustFS upgrade test** (off `1.0.0-beta.7`, postmortem 2026-11-24). **Not before:** phase 1 closed (Monday
+  checks), 3 clean nightly backups on the new disks, and postmortem action 1 (backup target alert) live, so a
+  repeat of 24 Nov alerts within 30 minutes instead of at the next morning check. By day, on a day with 2 free hours.
+  1. Release notes of the target version: data or `.rustfs.sys` format migration (if yes, rolling back to beta.7
+     may not work: the backup below becomes the only way back), config/env changes, arm64 musl build present.
+  2. Isolated test first, prod untouched: the new binary as a second RustFS on node1 (other port, small data dir
+     under `/storage`, test bucket), then from a Longhorn manager pod the `system-backup list` timing against it
+     (1.0.4: 127-300 s; want under 5 s). node1 root disk is near full: check `df` first.
+  3. Only if 2 is fast: back up `.rustfs.sys` (and note the bucket sizes), `make deploy-rustfs` with the new version,
+     then MINIO-001 step 7 at once: Longhorn timing, backup target `AVAILABLE=true`, a manual Velero backup
+     `Completed` with all Longhorn volume backups, CNPG WAL archiving OK. Rollback ready:
+     `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7`.
+  4. Next morning: the nightly backup `Completed`. Then move the pin in `ansible/vars/picluster.yml` and the Renovate
+     skip range, and close postmortem 2026-11-24 action 5 (upstream report) if the regression is gone.
 
 ---
 
