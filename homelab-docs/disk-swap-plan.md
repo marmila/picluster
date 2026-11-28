@@ -58,16 +58,16 @@ its swap day, after the node is removed.
 
 Each prepared Pi drive carries its node's hostname and IP: it fits only that node.
 
-- [ ] Laptop: install Raspberry Pi Imager and CrystalDiskInfo; download the image named in `metal/rpi/Makefile`
+- [x] Laptop: install Raspberry Pi Imager and CrystalDiskInfo; download the image named in `metal/rpi/Makefile`
 (`ubuntu-24.04.3-preinstalled-server-arm64+raspi.img.xz`).
-- [ ] For **each** drive (3 BX500, 1 870 EVO), in the spare adapter: CrystalDiskInfo.
+- [x] For **each** drive (3 BX500, 1 870 EVO), in the spare adapter: CrystalDiskInfo.
 You want: health Good, reallocated sectors 0, power-on hours near 0. Write model and serial in the progress
 table (disk-replacement.md 10).
 For **each BX500**, with its node (`node6` → `16`, `node4` → `14`, `node5` → `15`):
 
-- [ ] **Write the image:** Raspberry Pi Imager, **Choose OS → Use custom** → the `.img.xz`; **Choose storage** →
+- [x] **Write the image:** Raspberry Pi Imager, **Choose OS → Use custom** → the `.img.xz`; **Choose storage** →
   the BX500 (about 1 TB, check the size and that it is the USB disk: if the laptop has an internal disk of the same size, compare the serial with CrystalDiskInfo); OS customisation **No**; Write.
-- [ ] **Write the node's config:** unplug and plug the drive back. PowerShell from `c:\Users\marco\bin\picluster`,
+- [x] **Write the node's config:** unplug and plug the drive back. PowerShell from `c:\Users\marco\bin\picluster`,
   with `$NODE`, `$IP` and `$BOOT` (the `system-boot` drive letter) set for this drive:
 
 ```powershell
@@ -83,17 +83,17 @@ You want: `hostname: <node>`, two `ssh-rsa` lines ending in `marmila@pimaster` (
 `marmila@node1`, and `10.0.0.<IP>/24`. Password login is locked, so a wrong key means no access after the first
 boot: if the keys on a running node change, update the template first (`ssh marmila@10.0.0.16 cat .ssh/authorized_keys`).
 
-- [ ] **Eject** and label the drive **"<node> NEW"**.
+- [x] **Eject** and label the drive **"<node> NEW"**.
 
 Then:
 
-- [ ] The **870 EVO** (node-esp-2): only the CrystalDiskInfo check and a **"node-esp-2 NEW"** label. Its system is
+- [x] The **870 EVO** (node-esp-2): only the CrystalDiskInfo check and a **"node-esp-2 NEW"** label. Its system is
 installed over PXE once it sits in the mini PC (4.4): the installer has to run on that machine.
-- [ ] If `metal/rpi/cloud-init/` changes in git after a drive was prepared: redo "Write the node's config" for that drive.
+- [x] If `metal/rpi/cloud-init/` changes in git after a drive was prepared: redo "Write the node's config" for that drive.
 
 ### 0.2 Update pimaster
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 cd ~/picluster && git pull
@@ -101,7 +101,7 @@ cd ~/picluster && git pull
 
 ### 0.3 Pre-flight (node2, look only)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 echo "== nodes"; kubectl get nodes
@@ -127,9 +127,9 @@ sched() { for n in "${@:2}"; do kubectl -n longhorn-system patch nodes.longhorn.
 reps
 ```
 
-- [ ] You want: per volume `replicas=2`, rows on node-esp-1 and node-esp-2 only, `running`, `healthy`. Then go
+- [x] You want: per volume `replicas=2`, rows on node-esp-1 and node-esp-2 only, `running`, `healthy`. Then go
 to section 1.
-- [ ] Only if a row shows **node5 or node6**: remove that copy, so the node6/node5 evictions do not move it to the
+- [x] Only if a row shows **node5 or node6**: remove that copy, so the node6/node5 evictions do not move it to the
 other worn Pi. Do it only when the same volume also has `running` rows on node-esp-1 **and** node-esp-2:
 
 ```bash
@@ -146,7 +146,7 @@ You want: the state of the first box.
 
 ## 1. Morning gate (before every swap)
 
-- [ ] **node2:** last backup and Longhorn backup target:
+- [x] **node2:** last backup and Longhorn backup target:
 
 ```bash
 kubectl -n velero get backups.velero.io -o custom-columns=NAME:.metadata.name,PHASE:.status.phase,ERR:.status.errors,WARN:.status.warnings | tail -3
@@ -155,7 +155,7 @@ kubectl -n longhorn-system get backuptargets.longhorn.io default -o custom-colum
 
 You want: the newest `full-...` `Completed` with ERR `<none>`, and `AVAILABLE` `true`.
 No backup `Completed` = no swap that day.
-- [ ] **node1:** RustFS timeouts last night, per hour:
+- [x] **node1:** RustFS timeouts last night, per hour:
 
 ```bash
 D=$(date -u +%F)
@@ -164,7 +164,7 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep -i timeout | grep -oE "\"timestamp\":\
 
 You want: nothing or a few dozen. Hundreds at `02`: node1's disk is saturating again (postmortem
 2026-11-15, action 11); stop and ask.
-- [ ] **pimaster:** no USB resets on the Pis:
+- [x] **pimaster:** no USB resets on the Pis:
 
 ```bash
 cd ~/picluster
@@ -175,7 +175,7 @@ You want: no output. `Power-on or device reset occurred` is filtered out: the ke
 that appears, also for each Longhorn volume attached over iSCSI (`IET VIRTUAL-DISK`, `sdb`, `sdc`, ...). A real
 USB problem shows as `usb ...: reset SuperSpeed USB device`, `uas_eh_abort_handler` or `I/O error`.
 
-- [ ] **node2:** pre-flight (0.3) and `reps` (0.4).
+- [x] **node2:** pre-flight (0.3) and `reps` (0.4).
 
 ---
 
@@ -183,7 +183,7 @@ USB problem shows as `usb ...: reset SuperSpeed USB device`, `uas_eh_abort_handl
 
 ### 2.1 Checks
 
-- [ ] Section 1 green.
+- [x] Section 1 green.
 
 ### 2.2 Apps: nothing to scale down, freqtrade stays up (node2)
 
@@ -192,7 +192,7 @@ Kafka, common and monitoring config is applied), threatmap is disabled, and the 
 `suspend: true`. Freqtrade itself (1 pod, 100m CPU / 256Mi, 2 × 2 Gi volumes) keeps running: when its node is
 drained it restarts on another one in 1-2 minutes (`Recreate`, never two bots), trades and state are on its volume.
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 kubectl -n e-commerce get deploy,statefulset --no-headers 2>/dev/null | wc -l
@@ -207,7 +207,7 @@ scale it down as in disk-replacement 4.2.
 
 node6 holds the only copy of one Keycloak Postgres instance (1 replica).
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 kubectl -n databases get pods -o wide | grep postgres-keycloak | awk '{print $1, $3, $(NF-2)}'
@@ -218,7 +218,7 @@ You want: both pods `Running`, a backup from last night, `WAL archiving: True`.
 
 ### 2.4 Move Longhorn data off node6 (node2, 1-6 h)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 N=node6
@@ -231,9 +231,9 @@ and paste the pre-flight block.
 
 ### 2.5 Drain, power off, remove
 
-- [ ] node2: `kubectl drain node6 --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=600s`
-- [ ] node6: `sudo poweroff`
-- [ ] node2:
+- [x] node2: `kubectl drain node6 --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=600s`
+- [x] node6: `sudo poweroff`
+- [x] node2:
 
 ```bash
 kubectl delete node node6
@@ -243,12 +243,12 @@ kubectl -n longhorn-system delete nodes.longhorn.io node6
 
 ### 2.6 Swap the drive
 
-- [ ] Take the adapter off the old disk; label the old disk **"node6 old"** with the date and keep it for a week.
-- [ ] Put the drive labelled **"node6 NEW"** (0.1) in the adapter. Not prepared yet: do 0.1 for it now.
+- [x] Take the adapter off the old disk; label the old disk **"node6 old"** with the date and keep it for a week.
+- [x] Put the drive labelled **"node6 NEW"** (0.1) in the adapter. Not prepared yet: do 0.1 for it now.
 
 ### 2.7 First boot and speed test (node6)
 
-- [ ] Connect the adapter to the **same blue USB 3 port**, **network cable plugged in first** (a first boot without network leaves SSH refused: re-image, see 0.1), power on, wait 5 minutes:
+- [x] Connect the adapter to the **same blue USB 3 port**, **network cable plugged in first** (a first boot without network leaves SSH refused: re-image, see 0.1), power on, wait 5 minutes:
 
 ```bash
 hostname; ip -4 addr show eth0 | grep inet
@@ -258,7 +258,7 @@ sudo dmesg -T | grep -iE "uas|reset|error" | grep -v "Power-on or device reset" 
 ```
 
 You want: `node6`, `10.0.0.16`; `/` about 50G and `/storage` about 880G; `Driver=uas, 5000M`; no `reset`.
-- [ ] Speed test (mandatory on node6: it validates the BX500 on the adapter):
+- [x] Speed test (mandatory on node6: it validates the BX500 on the adapter):
 
 ```bash
 sudo apt-get update -qq && sudo apt-get install -y -qq fio
@@ -277,7 +277,7 @@ config). With `--limit` the token comes from Vault and the server address is the
 other node is needed in the run; only the worker label play (hosts `k3s_master`) is skipped, so 2.9 sets that label
 by hand (cosmetic: the `ROLES` column, no manifest uses it).
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 cd ~/picluster
@@ -297,7 +297,7 @@ You want: after the upgrade `pending=0` and `no-reboot-needed` (the new image is
 
 ### 2.9 Check
 
-- [ ] node2:
+- [x] node2:
 
 ```bash
 kubectl label node node6 kubernetes.io/role=worker --overwrite   # k3s_install.yml skips its label play with --limit
@@ -309,7 +309,7 @@ kubectl get pods -A -o wide --field-selector spec.nodeName=node6 | grep -vE "Run
 
 You want: `Ready`; Longhorn `READY True`, `SCHEDULABLE True` (the new Longhorn node starts with scheduling on:
 nothing to switch back), disk `/storage`; no pod in another state.
-- [ ] node6, SMART baseline and TRIM:
+- [x] node6, SMART baseline and TRIM:
 
 ```bash
 sudo apt-get install -y -qq --no-install-recommends smartmontools
@@ -325,7 +325,7 @@ progress table (disk-replacement.md 10).
 
 ### 2.10 Final check (node2)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 kubectl -n trading get pods -o wide
@@ -346,7 +346,7 @@ node4 is an etcd member with no Longhorn data, so no eviction: about 1.5 hours. 
 
 ### 3.1 etcd snapshot (node2)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 kubectl get nodes | grep control-plane                    # node2, node3, node4 Ready
@@ -361,9 +361,9 @@ You want: three masters `Ready`, `[+]etcd ok`, **0** Longhorn replicas on node4 
 
 ### 3.2 Drain, power off, remove
 
-- [ ] node2: `kubectl drain node4 --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=600s`
-- [ ] node4: `sudo poweroff`
-- [ ] node2:
+- [x] node2: `kubectl drain node4 --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=600s`
+- [x] node4: `sudo poweroff`
+- [x] node2:
 
 ```bash
 kubectl delete node node4
@@ -377,11 +377,11 @@ You want: `[+]etcd ok`; node2 and node3 `Ready`.
 
 ### 3.3 Swap the drive
 
-- [ ] Old disk out, labelled **"node4 old"** with the date; the drive labelled **"node4 NEW"** in.
+- [x] Old disk out, labelled **"node4 old"** with the date; the drive labelled **"node4 NEW"** in.
 
 ### 3.4 First boot (node4)
 
-- [ ] Same blue USB 3 port, **network cable plugged in first**, power on, wait 5 minutes:
+- [x] Same blue USB 3 port, **network cable plugged in first**, power on, wait 5 minutes:
 
 ```bash
 hostname; ip -4 addr show eth0 | grep inet
@@ -392,12 +392,12 @@ sudo dmesg -T | grep -iE "uas|reset|error" | grep -v "Power-on or device reset" 
 
 You want: `node4`, `10.0.0.14`, `Driver=uas, 5000M`, no `reset`.
 
-- [ ] Speed test of 2.7 (mandatory here too: node4's drive has firmware M6CR072, node6's M6CR061; progress table
+- [x] Speed test of 2.7 (mandatory here too: node4's drive has firmware M6CR072, node6's M6CR061; progress table
   in disk-replacement.md 10). Same "you want".
 
 ### 3.5 Join as a **secondary** master (pimaster)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 cd ~/picluster
@@ -418,7 +418,7 @@ You want: after the upgrade `pending=0` and `no-reboot-needed`; every playbook g
 **`-e '{"k3s_primary_control_node": false}'` is mandatory** (JSON: `=false` would be the string "false", which is true): without it node4 could start a new, empty cluster.
 (The role already treats only the first master in the inventory, node2, as primary; the extra var overrides
 that and is the safety net. For node2's own swap it is what prevents `cluster-init`.)
-- [ ] Right after `k3s_install.yml`, on node4:
+- [x] Right after `k3s_install.yml`, on node4:
 
 ```bash
 sudo grep -nE "cluster-init|^server:" /etc/rancher/k3s/config.yaml
@@ -429,7 +429,7 @@ You want: a `server: https://...:6443` line and **no** `cluster-init`. If `clust
 
 ### 3.6 Check
 
-- [ ] node2:
+- [x] node2:
 
 ```bash
 kubectl get nodes | grep control-plane
@@ -439,8 +439,8 @@ kubectl get pods -A -o wide --field-selector spec.nodeName=node4 | grep -vE "Run
 ```
 
 You want: three masters `Ready`, `[+]etcd ok`, those pods `Running`, nothing broken on node4.
-- [ ] `kubectl -n trading get pods -o wide`: freqtrade `Running 1/1`.
-- [ ] node4, SMART baseline and TRIM:
+- [x] `kubectl -n trading get pods -o wide`: freqtrade `Running 1/1`.
+- [x] node4, SMART baseline and TRIM:
 
 ```bash
 sudo apt-get install -y -qq --no-install-recommends smartmontools
@@ -464,10 +464,10 @@ Pi; 4.9 gives the second copy back on the new disk. Elasticsearch is in the nigh
 
 ### 4.1 Checks and replicas (node2)
 
-- [ ] Section 1 green; 2.2 (check) again. You want also: node6 (and node5, if already swapped) Longhorn
+- [x] Section 1 green; 2.2 (check) again. You want also: node6 (and node5, if already swapped) Longhorn
 `SCHEDULABLE True` in the pre-flight. A freshly swapped node can show `scheduled=0G`: Longhorn does not move
 copies back by itself, the node-esp-2 eviction fills it.
-- [ ] Elasticsearch and Prometheus down to the node-esp-1 copy (helpers from 0.4):
+- [x] Elasticsearch and Prometheus down to the node-esp-1 copy (helpers from 0.4):
 
 ```bash
 reps                                                                     # one running copy on node-esp-1 and one on node-esp-2, per volume
@@ -483,7 +483,7 @@ first `reps` does not show a running copy on node-esp-1 for both volumes.
 
 ### 4.2 Move the rest of the Longhorn data off node-esp-2 (node2, 1-6 h)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 N=node-esp-2
@@ -498,7 +498,7 @@ You want: both numbers `0`.
 node5 is the last worn disk by now. Cordon it only if node-esp-1 is below about 60% CPU and 70% memory.
 If node5 was already swapped (the order used on 28 Nov), skip `kubectl cordon node5` here and skip 4.7.
 
-- [ ] node2:
+- [x] node2:
 
 ```bash
 kubectl top node node-esp-1
@@ -508,8 +508,8 @@ kubectl get pods -A -o wide | grep -E "Pending|ContainerCreating|CrashLoop"
 ```
 
 Repeat the last line until it prints nothing.
-- [ ] node-esp-2: `sudo poweroff`
-- [ ] node2:
+- [x] node-esp-2: `sudo poweroff`
+- [x] node2:
 
 ```bash
 kubectl delete node node-esp-2
@@ -519,15 +519,15 @@ kubectl -n longhorn-system delete nodes.longhorn.io node-esp-2
 
 ### 4.4 Fit the 870 EVO and reinstall over PXE
 
-- [ ] Swap the drive inside the mini PC: the old one labelled **"node-esp-2 old"** with the date, kept for a week;
+- [x] Swap the drive inside the mini PC: the old one labelled **"node-esp-2 old"** with the date, kept for a week;
 the **"node-esp-2 NEW"** drive in.
-- [ ] pimaster:
+- [x] pimaster:
 
 ```bash
 cd ~/picluster && make pxe-setup
 ```
 
-- [ ] Plug in the network cable, a **monitor and a USB keyboard**. Power on node-esp-2 and press **F9** (boot menu)
+- [x] Plug in the network cable, a **monitor and a USB keyboard**. Power on node-esp-2 and press **F9** (boot menu)
 or **F12** (network boot) at once; choose **network boot (PXE, IPv4)**, not IPv6. The autoinstall runs by itself
 (10-15 minutes, nothing to type) and reboots into Ubuntu: you want a login prompt with `node-esp-2`. Then unplug
 monitor and keyboard. `PXE-E...`, "no boot file" or a timeout: `make pxe-setup` again, then retry.
@@ -541,7 +541,7 @@ Fluentd crash-loops until node-esp-2 is back; Prometheus may land on a Pi. After
 
 ### 4.5 Join the cluster (pimaster)
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 cd ~/picluster
@@ -572,7 +572,7 @@ kubectl uncordon node-esp-2      # only when all of the above are Running and RE
 
 ### 4.6 Check the node
 
-- [ ] node-esp-2:
+- [x] node-esp-2:
 
 ```bash
 lsblk -o NAME,SIZE,TYPE,MOUNTPOINT | grep -v loop
@@ -583,7 +583,7 @@ sudo fstrim -v / ; sudo fstrim -v /storage
 
 You want: `/` 80G, `/storage` about 850G; `/var/lib/rancher` on `/storage/rancher`;
 `Samsung SSD 870 EVO 1TB`, serial `S8NBNS0L324839A`, `PASSED`; "trimmed".
-- [ ] node2:
+- [x] node2:
 
 ```bash
 kubectl label node node-esp-2 kubernetes.io/role=worker --overwrite
@@ -598,15 +598,15 @@ You want: `Ready`; Longhorn `READY True`, `SCHEDULABLE True`, disk `/storage`; n
 
 ### 4.7 Uncordon node5 (node2)
 
-- [ ] `kubectl uncordon node5`
+- [x] Skipped: node5 was swapped before node-esp-2, so it was never cordoned (see the top of this file).
 
 ### 4.8 Freqtrade check (node2)
 
-- [ ] `kubectl -n trading get pods -o wide`: freqtrade `Running 1/1` (`reps` comes in 4.9).
+- [x] `kubectl -n trading get pods -o wide`: freqtrade `Running 1/1` (`reps` comes in 4.9).
 
 ### 4.9 Elasticsearch and Prometheus: second copy back on node-esp-2 (node2)
 
-- [ ] Helpers from 0.4 (new shell: paste them again), then:
+- [x] Helpers from 0.4 (new shell: paste them again), then:
 
 ```bash
 sched false node5 node6                                                  # the new copy can only go to node-esp-2
@@ -628,7 +628,7 @@ node `SCHEDULABLE True`; `0` degraded.
 
 ### 4.10 Last swap done: expire the `DiskWornOut` silence (node2)
 
-- [ ] If node-esp-2 is the last of the 4 swaps (the order used: node6, node4, node5, node-esp-2), expire the
+- [x] If node-esp-2 is the last of the 4 swaps (the order used: node6, node4, node5, node-esp-2), expire the
   silence now (the last item of section 6). No `DiskWornOut` should fire afterwards: all 4 worn disks are gone.
 
 ---
@@ -638,7 +638,7 @@ node `SCHEDULABLE True`; `0` degraded.
 node5 can follow node-esp-2 the same day. Start only when **all** of these are true; if one is not, node5 waits for
 the next morning (section 1 again):
 
-- [ ] node-esp-2 done including **4.9**: Elasticsearch and Prometheus `replicas=2 healthy`, and no volume
+- [x] node-esp-2 done including **4.9**: Elasticsearch and Prometheus `replicas=2 healthy`, and no volume
   `degraded` (node2):
 
 ```bash
@@ -648,7 +648,7 @@ kubectl -n trading get pods -o wide | grep freqtrade-
 ```
 
 You want: `reps` as in 4.9, `0`, freqtrade `Running`.
-- [ ] node6 stable on the new BX500 since its swap: no USB/UAS reset or I/O error (pimaster):
+- [x] node6 stable on the new BX500 since its swap: no USB/UAS reset or I/O error (pimaster):
 
 ```bash
 cd ~/picluster
@@ -656,16 +656,16 @@ cd ~/picluster
 ```
 
 You want: no output.
-- [ ] It is no later than about **14:00 UTC** (the node5 eviction in 2.4 takes 1-6 h, then about 1.5 h for the
+- [x] It is no later than about **14:00 UTC** (the node5 eviction in 2.4 takes 1-6 h, then about 1.5 h for the
   swap, OS upgrade and join). Later: node5 the next morning.
 
 Then:
 
-- [ ] Section 2 with `node5` and IP `15` everywhere: `N=node5`; `kubectl drain node5`; the secret
+- [x] Section 2 with `node5` and IP `15` everywhere: `N=node5`; `kubectl drain node5`; the secret
 `node5.node-password.k3s`; the **"node5 NEW"** drive; `ssh-keygen -R node5; ssh-keygen -R 10.0.0.15`;
 `--limit node5`; label and checks on node5.
-- [ ] 2.3 (Keycloak check) is mandatory: node5 holds the only copy of the other Keycloak Postgres instance.
-- [ ] After 2.4 and **before the drain**: if the Keycloak primary runs on node5 (2.3 shows `currentPrimary`), switch
+- [x] 2.3 (Keycloak check) is mandatory: node5 holds the only copy of the other Keycloak Postgres instance.
+- [x] After 2.4 and **before the drain**: if the Keycloak primary runs on node5 (2.3 shows `currentPrimary`), switch
   it to the instance on another node, or its PDB blocks the drain (node2):
 
 ```bash
@@ -677,7 +677,7 @@ kubectl -n databases get cluster postgres-keycloak -o jsonpath='{.status.current
 
   You want: `postgres-keycloak-1  Cluster in healthy state` (use the name of the instance that is **not** on node5).
   Done 28 Nov: the switch took under a minute, Keycloak stayed up.
-- [ ] `fio` (2.7) is optional: node6 validated the BX500.
+- [x] `fio` (2.7) is optional: node6 validated the BX500.
 
 ---
 

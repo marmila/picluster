@@ -371,7 +371,8 @@ RustFS sat at 113% CPU; a restart did not help. Runbook: MINIO-001 step 7. Postm
   any Pi. One clean night: keep watching before closing postmortem action 11.
 - [ ] Harmless on beta.7: `Scanner stopped because the persisted usage floor could not be loaded`
   (`buckets/.usage.v2.json` written by 1.0.4). Only RustFS's own usage statistics; look at it later.
-- [ ] Before any newer RustFS: run the MINIO-001 step 7 check by day, right after `make deploy-rustfs`.
+- [x] Before any newer RustFS: run the MINIO-001 step 7 check by day, right after `make deploy-rustfs`. Moved
+  into the "RustFS test" item below (after the disk swaps).
 
 ### Next steps (from 23 Nov evening)
 
@@ -382,7 +383,8 @@ Done on 23 Nov: TRIM on all Pis (above), write saving measured (177 GB/day), pur
 - [x] Velero `full-20261124020037` **PartiallyFailed** (30 errors): RustFS timeouts were 0 on 1.0.4, but
   Longhorn's backup target was unavailable since the upgrade, see "24 Nov: RustFS 1.0.4 broke the Longhorn
   backup target" below.
-- [ ] No `DiskMediaErrors`, no `DiskSmartFailing` overnight; no `reset`/`I/O error` on any Pi after the trims
+- [x] (Superseded: the worn disks are replaced; SMART 28 Nov shows no media errors on any disk, and the Monday
+  check in disk-swap-plan 6 covers resets.) No `DiskMediaErrors`, no `DiskSmartFailing` overnight; no `reset`/`I/O error` on any Pi after the trims
   (pimaster): `./ansible-runner/ansible-runner.sh ansible raspberrypi -b -m shell -a 'dmesg -T | grep -iE "reset|i/o error" | tail -3'`.
 
 **24 Nov evening (node2):**
@@ -484,6 +486,11 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
      `-e rustfs_server_version=1.0.0-beta.7`, check the target is available again, leave the PR open.
   Better first: postmortem action 1 (alert when the backup target is unavailable >30 min); on 23 Nov nothing
   alerted for 19 hours.
+  **Gates (28 Nov):** not before phase 1 is closed (disk-swap-plan 6, Monday 30 Nov), 3 Completed nightly backups
+  on the new disks, and action 1 live; a weekday, by day, 2 free hours. Before step 0, read the release notes of
+  every version between beta.7 and the target: a data or `.rustfs.sys` format migration means beta.7 may not come
+  back (then the step 0 tarball is the only way back, and a test on a second RustFS instance on another port
+  comes first); also config/env changes and an arm64 musl build.
 - [ ] **restic 0.20.0 on the nodes.** Git has `restic_version: 0.20.0` (`ansible/vars/picluster.yml`, Renovate
   bump); the nodes keep the old version until it is applied:
   ```bash
@@ -496,7 +503,8 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
 - [ ] CoreDNS: one pod restarted around the 22 Nov DNS timeout (Flux `Could not resolve host`). Check its last
   termination reason: `kubectl -n kube-system get pods -l app.kubernetes.io/name=coredns -o jsonpath='{range .items[*]}{.metadata.name} {.spec.nodeName} {.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].lastState.terminated.reason} {.status.containerStatuses[0].lastState.terminated.finishedAt}{"
 "}{end}'`.
-- [ ] Postmortem action 7 leftovers: Kafka ×3 and Prometheus volumes, which still have a replica on node5/node6.
+- [x] (Closed 28 Nov: Elasticsearch and Prometheus have 2 copies on the mini PCs only after the swaps; Kafka stays
+  at 3 by decision.) Postmortem action 7 leftovers: Kafka ×3 and Prometheus volumes, which still have a replica on node5/node6.
   Prometheus: checked 25 Nov, no copy on a Pi (2 replicas, node-esp-1 and node-esp-2, healthy; Elasticsearch
   the same), so [disk-swap-plan.md](disk-swap-plan.md) 0.4 has nothing to remove.
   Advice 23 Nov: leave Kafka at 3 replicas (app topics have 1 copy in Kafka, Longhorn is their only redundancy;
@@ -563,20 +571,6 @@ Replica auto-balance is off and scheduling stops at 90% (`storageMinimalAvailabl
 - [x] Unsubscribe the old triage ntfy topic in the phone app (the one replaced on 15 Nov). Done 2026-11-19.
 - [x] **Certificates:** `kubectl get certificate -A`. `pi-cluster-tls` renews around 7 Dec. 2026-11-19: all 6 Ready.
 - [ ] **Let's Encrypt automation** before February 2027.
-- [ ] **RustFS upgrade test** (off `1.0.0-beta.7`, postmortem 2026-11-24). **Not before:** phase 1 closed (Monday
-  checks), 3 clean nightly backups on the new disks, and postmortem action 1 (backup target alert) live, so a
-  repeat of 24 Nov alerts within 30 minutes instead of at the next morning check. By day, on a day with 2 free hours.
-  1. Release notes of the target version: data or `.rustfs.sys` format migration (if yes, rolling back to beta.7
-     may not work: the backup below becomes the only way back), config/env changes, arm64 musl build present.
-  2. Isolated test first, prod untouched: the new binary as a second RustFS on node1 (other port, small data dir
-     under `/storage`, test bucket), then from a Longhorn manager pod the `system-backup list` timing against it
-     (1.0.4: 127-300 s; want under 5 s). node1 root disk is near full: check `df` first.
-  3. Only if 2 is fast: back up `.rustfs.sys` (and note the bucket sizes), `make deploy-rustfs` with the new version,
-     then MINIO-001 step 7 at once: Longhorn timing, backup target `AVAILABLE=true`, a manual Velero backup
-     `Completed` with all Longhorn volume backups, CNPG WAL archiving OK. Rollback ready:
-     `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7`.
-  4. Next morning: the nightly backup `Completed`. Then move the pin in `ansible/vars/picluster.yml` and the Renovate
-     skip range, and close postmortem 2026-11-24 action 5 (upstream report) if the regression is gone.
 
 ---
 
@@ -608,5 +602,6 @@ Replica auto-balance is off and scheduling stops at 90% (`storageMinimalAvailabl
   Vault Docker v2 #963, Python #974, Node 26 #987. Awaiting schedule (Dashboard #238): weekly bundle, Flux 2.10.1
   and flux-operator (manual), helm CLI, tooling. Do not delete their branches: closing the PR is the way to drop
   one.
-- [ ] **Before any node-esp reinstall:** `make pxe-setup`.
+- [x] **Before any node-esp reinstall:** `make pxe-setup`. Done for node-esp-2 on 28 Nov; the rule stays in
+  disk-swap-plan 4.4 (node-esp-1's layout fixed for blank disks too, `fd3c62b3`).
 - [ ] **Runbook coverage review:** check that every alert has a runbook and every runbook covers its real scenarios. Start from the alert rules (`ALERTS` names, `runbook` annotations) against `runbooks/README.md` and `.opencode/skills/cluster-triage/references/runbook-map.md`; list alerts without a runbook, runbooks without a matching alert, and incidents in `postmortems/` whose scenario no runbook describes.
