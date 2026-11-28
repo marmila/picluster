@@ -721,7 +721,7 @@ Q='1 + increase(smartmon_attr_raw_value{id="248"}[7d]) / increase(smartmon_attr_
 kubectl get --raw "${P}$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$Q")" | jq -r '.data.result[] | "\(.metric.instance)\t\(.value[1] | tonumber | . * 10 | round / 10)"' | sort
 ```
 
-- [ ] **After the last of the 4 swaps:** expire the `DiskWornOut` silence (disk-replacement.md 9):
+- [x] **After the last of the 4 swaps:** expire the `DiskWornOut` silence (disk-replacement.md 9):
 
 ```bash
 AM="kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool --alertmanager.url=http://localhost:9093"
@@ -738,14 +738,17 @@ Threatmap was switched off on 2026-11-22 (MongoDB wrote about 27 GB/day on the w
 "Threatmap disabled"). The new disks carry that load: the 870 EVO is rated 600 TBW, each BX500 360 TBW. Its data
 and PVCs were kept.
 
+**Done 28 Nov** (`16cd2c62`): threatmap, Cowrie and OpenCanary back on both VMs, end to end green. Commands below
+are the ones that worked (7.3 operator by name, 7.5 full silence id, 7.6 OpenCanary).
+
 ### 7.1 Git (laptop, push to master)
 
-- [ ] `kubernetes/clusters/prod/apps/threatmap-app.yaml`: remove `suspend: true`.
-- [ ] `kubernetes/clusters/prod/infra/databases-app.yaml`: remove `suspend: true` and its comment
+- [x] `kubernetes/clusters/prod/apps/threatmap-app.yaml`: remove `suspend: true`.
+- [x] `kubernetes/clusters/prod/infra/databases-app.yaml`: remove `suspend: true` and its comment
   (`mongodb-community-operator-app`).
-- [ ] `kubernetes/platform/velero/config/base/backup-schedule.yaml`: remove the `excludedNamespaces: - threatmap`
+- [x] `kubernetes/platform/velero/config/base/backup-schedule.yaml`: remove the `excludedNamespaces: - threatmap`
   block and its comment (threatmap is backed up again).
-- [ ] `kubernetes/platform/blackbox-exporter/app/overlays/prod/values.yaml`: uncomment the `web-threatmap` target.
+- [x] `kubernetes/platform/blackbox-exporter/app/overlays/prod/values.yaml`: uncomment the `web-threatmap` target.
 
 ### 7.2 Apply (node2)
 
@@ -764,7 +767,7 @@ You want: only the header line (nothing suspended or failing).
 ### 7.3 MongoDB and the apps (node2)
 
 ```bash
-kubectl -n databases scale deploy -l app.kubernetes.io/name=community-operator --replicas=1
+kubectl -n databases scale deploy $(kubectl -n databases get deploy -o name | grep -i mongo | cut -d/ -f2) --replicas=1
 sleep 180
 kubectl -n threatmap get statefulset,pods -o wide
 ```
@@ -793,21 +796,34 @@ fine).
 ### 7.5 Expire the `FluxResourceSuspended` silence (node2)
 
 ```bash
-kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool silence expire 1d710e92 --alertmanager.url=http://localhost:9093
+AM="kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool --alertmanager.url=http://localhost:9093"
+$AM silence expire $($AM silence query -q alertname=FluxResourceSuspended)
+$AM silence query alertname=FluxResourceSuspended
 ```
+
+`amtool silence expire` needs the full silence id, not the 8-character prefix.
 
 ### 7.6 Honeypots (each Oracle VM: honeypot-eu-01, honeypot-eu-02)
 
 ```bash
-sudo docker start cowrie
+sudo docker start cowrie opencanary
 sudo systemctl enable --now fluent-bit
-sudo docker ps --filter name=cowrie --format '{{.Names}} {{.Status}}'
+sleep 10
+sudo docker ps -a --filter name=cowrie --filter name=opencanary --format '{{.Names}} {{.Status}}'
+sudo docker logs opencanary --tail=15 2>&1 | grep -iE "factory|error|pid"
 systemctl is-active fluent-bit
 sudo wg show | grep -E "interface|latest handshake"
 ```
 
-You want: `cowrie Up ...`, `active`, a WireGuard handshake younger than 2 minutes (without the VPN the logs cannot
-reach Fluentd).
+You want: `cowrie Up ...` and `opencanary Up ...` (OpenCanary log shows the FTP/HTTP/SQL/Redis factories
+starting), `active`, a WireGuard handshake younger than 2 minutes (without the VPN the logs cannot reach Fluentd).
+OpenCanary `Exited` or a stale PID error (setup guide: threatmap repo `docs/honeypot-setup.md`): recreate it, config
+and logs live outside the container:
+
+```bash
+sudo docker rm -f opencanary
+sudo docker run -d --name opencanary --restart unless-stopped --network host -v /etc/opencanaryd:/etc/opencanaryd -v opencanary-logs:/var/log/opencanary thinkst/opencanary:latest
+```
 
 ### 7.7 End to end (node2, about 10 minutes after 7.6)
 

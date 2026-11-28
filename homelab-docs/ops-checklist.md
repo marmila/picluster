@@ -306,6 +306,9 @@ the cluster was built. node6 tested by hand on 23 Nov: 184 GiB trimmed in 37 s, 
   `kubernetes/platform/blackbox-exporter/app/overlays/prod/values.yaml`, push, scale the operator back to 1, then the operator brings MongoDB
   back; `kubectl -n threatmap scale deploy --all --replicas=1`; on the VMs `docker start cowrie` and
   `sudo systemctl enable --now fluent-bit`. Step by step: disk-swap-plan.md section 7.
+- [x] **Threatmap re-enabled** (28 Nov, after the 4th disk swap, `16cd2c62`): Flux resumed, MongoDB operator and
+  apps scaled up, MongoDB volumes 3 copies, Velero backs up `threatmap` again, `web-threatmap` probe back,
+  `FluxResourceSuspended` silence expired. Cowrie **and OpenCanary** started on both VMs, end to end green.
 
 ### Next steps (from 22 Nov evening)
 
@@ -500,9 +503,10 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   going to 2 saves only ~11 GB/day).
 
 **Deadlines:**
-- [ ] **22 Dec 2026:** `DiskWornOut` silence `e33eec49` ends: the 4 worn disks swapped, or extend it
-  (disk-replacement.md §9).
-- [ ] **20 Feb 2027:** `FluxResourceSuspended` silence `1d710e92` ends: re-enable threatmap or remove it.
+- [x] **22 Dec 2026:** `DiskWornOut` silence `e33eec49` ends: the 4 worn disks swapped, or extend it
+  (disk-replacement.md §9). Done early: all 4 swapped, silence expired 28 Nov.
+- [x] **20 Feb 2027:** `FluxResourceSuspended` silence `1d710e92` ends: re-enable threatmap or remove it.
+  Done early: threatmap re-enabled 28 Nov (`16cd2c62`), silence expired.
 
 ---
 

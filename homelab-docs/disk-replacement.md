@@ -34,6 +34,29 @@ SMART on 2026-11-22 (all nodes):
 | node1 | Crucial BX500 240 GB, USB | 37% | 7 CRC | Vault, RustFS, DNS |
 | node-esp-1 | Crucial BX500 480 GB, SATA | 34% | none | Longhorn (ES + Prometheus copies) |
 
+SMART on 2026-11-28, after phase 1 (all 4 worn disks replaced):
+
+| Node | Drive | Lifetime used | Errors | Power-on hours |
+|---|---|---|---|---|
+| node4, node5, node6 | Crucial BX500 1 TB, USB (new) | 0% | none | 5–22 |
+| node-esp-2 | Samsung 870 EVO 1 TB, SATA (new) | 0% (`177` normalized 100) | none | 2 |
+| node3 | Crucial BX500 240 GB, USB | 48% | none | 20,892 |
+| node1 | Crucial BX500 240 GB, USB | 37% | 7 CRC (same as 22 Nov) | 15,205 |
+| node2 | Crucial BX500 240 GB, USB | 35% | 10 CRC (same as 22 Nov) | 20,867 |
+| node-esp-1 | Crucial BX500 480 GB, SATA | 34% | none | 15,689 |
+
+No media errors (reported/offline uncorrectable, reallocations) on any disk. Re-run monthly and compare
+(pimaster). The USB Pis need `-d sat`; without it smartctl prints nothing through Ansible:
+
+```bash
+cd ~/picluster
+./ansible-runner/ansible-runner.sh ansible picluster -b -m shell -a 'lsblk -dno NAME,SIZE,TRAN,MODEL /dev/sda; smartctl -d sat -i -H -A /dev/sda 2>&1 | grep -iE "Device Model|Serial Number|result|Percent_Lifetime|Wear_Leveling|Power_On_Hours|Reallocated_Event|Reported_Uncorrect|Offline_Uncorrect|UDMA_CRC|Unknown|error|not found|denied"; true' > /tmp/smart.log 2>&1; cat /tmp/smart.log
+```
+
+Reading it: Crucial `202 Percent_Lifetime_Remain` **raw** value = % used (ignore the normalized value: past 100% it
+wraps, the old node-esp-2 MX500 showed 247 and CrystalDiskInfo called it "good"). Samsung `177 Wear_Leveling_Count`
+**normalized** value = % left. CRC counts are cable/adapter glitches: a problem only if they keep rising.
+
 Models confirmed with `smartctl -i`: `CT240BX500SSD1` (firmware M6CR056) on node1–node4, `CT240BX500SSD1` on node6,
 `CT480BX500SSD1` on node5 and node-esp-1, `CT500MX500SSD1` on node-esp-2. The BX500 is DRAM-less (recent
 batches QLC) and slows down under sustained writes; the 240 GB size is rated only 80 TBW. Since the 2026-11-23
@@ -67,14 +90,17 @@ Only drives **with DRAM cache and TLC flash** (2.1.2).
 
 | Node | Role | Now (wear 2026-11-22) | **New size** | Buy | Why |
 |---|---|---|---|---|---|
-| node6 | Longhorn worker (Pi) | BX500 240 GB, 100% | **1 TB** | **now** | worn out; 1 TB holds with ES/Prometheus kept off the Pis (2.1.3) |
-| node5 | Longhorn worker (Pi) | BX500 480 GB, 100% | **1 TB** | **now** | worn out; same condition |
-| node4 | master, etcd (Pi) | BX500 240 GB, 100% | **1 TB** (500 GB minimum) | **now** | worn out; etcd needs endurance: 1 TB lasts twice as long (2.1.3) |
-| node-esp-2 | Longhorn worker (x86) | MX500 500 GB, 109%, 1,754 errors | **960 GB enterprise** | **now** | worn out, media errors; ~230 GB/day (2.1.3) |
-| node1 | Vault, RustFS, DNS (Pi) | BX500 240 GB, 37% | **1 TB** | now (recommended) | no second copy of Vault/RustFS/DNS; RustFS needs room |
-| node3 | master, etcd (Pi) | BX500 240 GB, 47% | **1 TB** (500 GB minimum) | later (2.3 step 3) | ~2 years left |
-| node2 | master, etcd (Pi) | BX500 240 GB, 35% | **1 TB** (500 GB minimum) | later (2.3 step 3) | same |
-| node-esp-1 | Longhorn worker (x86) | BX500 480 GB, 34% | **960 GB enterprise** | later | buy when `DiskWornOut` fires; ~235 GB/day (2.1.3) |
+| node6 | Longhorn worker (Pi) | BX500 240 GB, 100% | **1 TB** | **done 27 Nov** (BX500 1 TB) | worn out; 1 TB holds with ES/Prometheus kept off the Pis (2.1.3) |
+| node5 | Longhorn worker (Pi) | BX500 480 GB, 100% | **1 TB** | **done 28 Nov** (BX500 1 TB) | worn out; same condition |
+| node4 | master, etcd (Pi) | BX500 240 GB, 100% | **1 TB** (500 GB minimum) | **done 28 Nov** (BX500 1 TB) | worn out; etcd needs endurance: 1 TB lasts twice as long (2.1.3) |
+| node-esp-2 | Longhorn worker (x86) | MX500 500 GB, 109%, 1,754 errors | **960 GB enterprise** | **done 28 Nov** (870 EVO 1 TB) | worn out, media errors; ~230 GB/day (2.1.3) |
+| node-esp-1 | Longhorn worker (x86) | BX500 480 GB, 34% (28 Nov: 34%) | **1 TB** (870 EVO, as node-esp-2, or used enterprise 960 GB) | **next**, when `DiskWornOut` fires or early 2027 | heaviest writer left: ES/Prometheus copies, ~235 GB/day (2.1.3), on a DRAM-less BX500 |
+| node1 | Vault, RustFS, DNS (Pi) | BX500 240 GB, 37% (28 Nov: 37%) | **1 TB** | **after node-esp-1**, or sooner if RustFS space runs out | wear is fine; the reason is RustFS space (root disk 86% in November) and no second copy of Vault/RustFS/DNS. Needs its own plan (external services, not a cluster node) |
+| node3 | master, etcd (Pi) | BX500 240 GB, 47% (28 Nov: 48%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | most worn of the old disks; measure the rate monthly |
+| node2 | master, etcd (Pi) | BX500 240 GB, 35% (28 Nov: 35%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | same |
+
+Phase 1 (the 4 worn disks) done 28 Nov. Nothing else needs buying before 2027 on the 28 Nov numbers; the
+`DiskWornOut` alert (silence expired) says when a disk gets close.
 
 Different sizes are fine: masters hold etcd, not Longhorn data, and Longhorn places replicas by free space.
 On 2026-11-23 Longhorn used only 39 GB on node5 and node6 (130–141 GB on the mini PCs): the sizes come from
