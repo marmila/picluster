@@ -453,18 +453,18 @@ Every command, in order: [disk-swap-plan.md](disk-swap-plan.md).
   `smartmon_attr_raw_value{id="248"}` and `{id="247"}`: `1 + increase(248[7d]) / increase(247[7d])` per node.
 - [ ] **Before adding write-heavy apps:** make postmortem action 2 permanent (Longhorn disk tag `fast` on the
   mini PCs for Elasticsearch/Prometheus), the condition for the sizing in disk-replacement.md 2.1.3.
-- [ ] After the **last** of the 4 swaps (not before), expire the `DiskWornOut` silence (disk-replacement.md §9).
+- [x] After the **last** of the 4 swaps (not before), expire the `DiskWornOut` silence (disk-replacement.md §9). Done 28 Nov.
 
 **RustFS log rotation (26 Nov):** `/var/log/rustfs/rustfs.log` was 214 MB, never rotated, on node1's nearly full
 root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily or 100 MB, 14 kept, compressed,
 `copytruncate`).
-- [ ] **Apply** (pimaster, any time, node1 only, no restart):
+- [x] **Apply** (pimaster, any time, node1 only, no restart). Done 26 Nov:
   `cd ~/picluster && git pull --ff-only && ./ansible-runner/ansible-runner.sh ansible-playbook update_node_config.yml --limit node1`
-- [ ] **Check** (node1): `cat /etc/logrotate.d/rustfs && sudo logrotate -f /etc/logrotate.d/rustfs && sudo ls -lh /var/log/rustfs/`
+- [x] **Check** (node1, 26 Nov: `rustfs.log` 0, `rustfs.log.1` 205M): `cat /etc/logrotate.d/rustfs && sudo logrotate -f /etc/logrotate.d/rustfs && sudo ls -lh /var/log/rustfs/`
   (expect `rustfs.log` near 0 and `rustfs.log.1`; the next day `rustfs.log.2.gz`). The 1.0.4 logs are kept in
   `~/rustfs-logs-1.0.4-2026-11-26.tgz` on node1.
 
-**After the disk swaps, by day (pimaster).** Flux never deploys these two: only the make targets change node1 and the nodes.
+**After the disk swaps (all 4 done 28 Nov), by day (pimaster).** Flux never deploys these two: only the make targets change node1 and the nodes.
 - [ ] **RustFS test (PR #1007, now 1.0.7; use the version in its title).** node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem
