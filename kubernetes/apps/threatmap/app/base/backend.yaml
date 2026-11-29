@@ -54,8 +54,8 @@ spec:
               mountPath: /data
       containers:
         - name: backend
-          # Pinned to the CI-published sha- tag (threatmap repo, commit 944b2b9); bump on each release
-          image: ghcr.io/marmila/threatmap-backend:sha-944b2b9b6b9eda5a39ea873d618df269d68aa383
+          # Pinned to the CI-published sha- tag (threatmap repo, commit b78c295); bump on each release
+          image: ghcr.io/marmila/threatmap-backend:sha-b78c295d4b7b780b9dac54377ef74c4977befb9d
           ports:
             - containerPort: 8000
           env:
