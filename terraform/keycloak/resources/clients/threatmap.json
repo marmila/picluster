@@ -1,0 +1,33 @@
+{
+  "name": "Threatmap",
+  "description": "Threatmap - attack geomap (Envoy Gateway OIDC)",
+  "vault_secret_ref": "threatmap/oauth2",
+  "client_id_key": "client-id",
+  "client_secret_key": "client-secret",
+  "enabled": true,
+  "access_type": "CONFIDENTIAL",
+  "root_url": "https://threatmap.${CLUSTER_DOMAIN}",
+  "admin_url": "https://threatmap.${CLUSTER_DOMAIN}",
+  "base_url": "",
+  "redirect_uris": [
+    "https://threatmap.${CLUSTER_DOMAIN}/oauth2/callback"
+  ],
+  "web_origins": [
+    "https://threatmap.${CLUSTER_DOMAIN}"
+  ],
+  "standard_flow_enabled": true,
+  "direct_access_grants_enabled": false,
+  "implicit_flow_enabled": false,
+  "service_accounts_enabled": false,
+  "full_scope_allowed": true,
+  "default_scopes": [
+    "web-origins",
+    "acr",
+    "profile",
+    "roles",
+    "email"
+  ],
+  "optional_scopes": [
+    "offline_access"
+  ]
+}
