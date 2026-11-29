@@ -1,0 +1,104 @@
+# Network policies for threatmap. Each policy turns on default deny for the traffic direction it lists.
+# Kubelet probes come from the node (host entity), which Cilium allows by default.
+# If something breaks, Hubble shows the drop:
+#   hubble observe -n threatmap --verdict DROPPED
+#
+# Frontend: static nginx. Only the public-gateway Envoy proxies may reach it; it opens no connections.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: threatmap-frontend
+spec:
+  endpointSelector:
+    matchLabels:
+      app: threatmap-frontend
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public-gateway
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  # Empty rule: egress default deny, nothing allowed
+  egress:
+    - {}
+---
+# Backend: reachable only from Envoy. Egress to DNS, MongoDB, Kafka and the threat-intel APIs.
+# The download-geoip init container shares this policy (MaxMind redirects to Cloudflare R2).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: threatmap-backend
+spec:
+  endpointSelector:
+    matchLabels:
+      app: threatmap-backend
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public-gateway
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    # DNS through the Cilium DNS proxy (needed for the toFQDNs rule)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEndpoints:
+        - matchLabels:
+            app: mongodb-svc
+      toPorts:
+        - ports:
+            - port: "27017"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kafka
+      toPorts:
+        - ports:
+            - port: "9092"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: otx.alienvault.com
+        - matchName: api.abuseipdb.com
+        - matchName: api.shodan.io
+        - matchName: feodotracker.abuse.ch
+        - matchName: download.maxmind.com
+        - matchPattern: "mm-prod-geoip-databases.*.r2.cloudflarestorage.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# MongoDB: only the backend (and the replica set member itself) may connect. Egress is not restricted.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: threatmap-mongodb
+spec:
+  endpointSelector:
+    matchLabels:
+      app: mongodb-svc
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: threatmap-backend
+        - matchLabels:
+            app: mongodb-svc
+      toPorts:
+        - ports:
+            - port: "27017"
+              protocol: TCP
