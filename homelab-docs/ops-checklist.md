@@ -467,7 +467,20 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   `~/rustfs-logs-1.0.4-2026-11-26.tgz` on node1.
 
 **After the disk swaps (all 4 done 28 Nov), by day (pimaster).** Flux never deploys these two: only the make targets change node1 and the nodes.
-- [ ] **RustFS test (PR #1007, now 1.0.7; use the version in its title).** node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
+- [x] **RustFS 1.0.7 deployed and tested, Sun 29 Nov afternoon; PR #1007 merged (3dfc2c29), git and node1 agree.**
+  Release notes 1.0.0-1.0.7 read first: no data or `.rustfs.sys` format change after 1.0.4, which had already run
+  on this data with a clean return to beta.7 on 24 Nov; that, plus the step 0 tarball, is why the gates below were
+  waived (phase 1 not closed yet, 1 nightly on the new disks, action 1 not live). Results: `.rustfs.sys` tarball
+  in `~/rustfs-sys-2026-11-29.tgz` on node1; deploy 15:13 UTC, `NRestarts=0`; step 7 `secs=0` (beta.7 baseline the
+  same day: 1 s); backup target `AVAILABLE=true`; manual backup `full-manual-56gcb` Completed 15:16-15:25
+  (3,919 items, 14/14 Longhorn volume backups incl. 50 GB, 0 errors; last nightly on beta.7 took 9 min 24 s);
+  0 RustFS timeouts/errors in the journal. CPU about 80% over the first 12 min (startup + backup).
+- [ ] **RustFS 1.0.7 follow-up:** idle CPU on node1 (`ps -o etime=,time= -p $(pgrep -x rustfs)` twice, 10 min
+  apart: CPU time must grow < 3 min; 15:26 reading 9:37) and a restic backup against 1.0.7
+  (`ansible node2 -b -m shell -a 'systemctl start restic-backup; systemctl status restic-backup --no-pager | tail -6'`).
+  **Mon 30 Nov morning (node2):** `full-20261130*` Completed with 0 errors and the backup target `AVAILABLE=true`.
+  Red: roll back with `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7` and revert 3dfc2c29.
+- [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem
   [incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md](../postmortems/incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md)).
@@ -491,7 +504,8 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   every version between beta.7 and the target: a data or `.rustfs.sys` format migration means beta.7 may not come
   back (then the step 0 tarball is the only way back, and a test on a second RustFS instance on another port
   comes first); also config/env changes and an arm64 musl build.
-- [ ] **restic 0.20.0 on the nodes.** Git has `restic_version: 0.20.0` (`ansible/vars/picluster.yml`, Renovate
+- [x] **restic 0.20.0 on the nodes.** Done 29 Nov: `make configure-os-backup`, every node prints `restic 0.20.0`,
+  test backup on node2 OK (against beta.7). Git has `restic_version: 0.20.0` (`ansible/vars/picluster.yml`, Renovate
   bump); the nodes keep the old version until it is applied:
   ```bash
   cd ~/picluster && git pull --ff-only && make configure-os-backup

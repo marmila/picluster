@@ -61,7 +61,7 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep "<YYYY-MM-DDTHH:MM>" | head -20
    ```
 
    A few seconds is healthy. Run it after every RustFS upgrade, by day, and roll back if it takes more than
-   about 60 s. The engine path changes with the Longhorn version (`ls /var/lib/longhorn/engine-binaries/`).
+   about 60 s. Measured: `1.0.0-beta.7` 0-1 s, `1.0.4` 127-300 s, `1.0.7` 0 s (2026-11-29, now in git). The engine path changes with the Longhorn version (`ls /var/lib/longhorn/engine-binaries/`).
 
 Verify:
 
