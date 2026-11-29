@@ -9,9 +9,14 @@ resources:
   - deployment.yaml
   - networkpolicy.yaml
   - weekly-digest.yaml
+  - smart-report.yaml
 
 configMapGenerator:
   - name: weekly-digest-script
     namespace: sre-triage
     files:
       - weekly-digest.sh
+  - name: smart-report-script
+    namespace: sre-triage
+    files:
+      - smart-report.sh

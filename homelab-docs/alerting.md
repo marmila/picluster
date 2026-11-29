@@ -529,6 +529,58 @@ kubernetes/platform/sre-triage/app/base/weekly-digest.yaml                      
 kubernetes/platform/kube-prometheus-stack/k3s-mixins/base/rules/weekly-digest-rules.yaml
 ```
 
+## Monthly SMART report
+
+<a id="smart-report"></a>
+On the 1st of every month at 08:00 (Europe/Rome) one ntfy message on the alerts topic lists every disk, most
+worn first. It replaces the manual monthly `smartctl` run (disk-replacement.md section 1). Title
+`SMART report <year>-<month>: all disks healthy` (priority 3) or `: N to look at` (priority 4). Example:
+
+```
+✅ All 8 disks healthy
+
+💽 Disks, most worn first (wear · power-on · years left · CRC · media errors · temp · model)
+• node3 48% · 20.9k h · ~3 y left · CRC 0 · err 0 · 37°C · CT240BX500
+• node1 37% · 21.3k h · ~4 y left · CRC 7 · err 0 · 38°C · CT240BX500
+• node6 0% · 50 h · new · CRC 0 · err 0 · 35°C · CT1000BX500
+```
+
+A disk is named under "To look at" when: its SMART self-assessment says FAILED; smartctl returned no data; wear
+is 70% or more (`DiskWornOut` fires at 80%); less than 1 year is left; media errors (attributes 5, 187, 196,
+197, 198) or CRC errors (199, cable or USB adapter) went up in the last 13 days; its `smartmon.prom` is more
+than an hour old; or fewer than 8 disks report at all.
+
+- **Years left** = life still left at the disk's own lifetime average rate (wear % / power-on hours). A disk
+  at 0% shows "new".
+- **"Last 13 days"**: Prometheus keeps 14 days, so a real month-over-month delta is not available. Deltas are
+  per serial, so a swapped disk is never compared with the old one.
+- The real-time SMART alerts (`node-smart-rules.yaml`, runbook CLUSTER-018) are separate and unchanged.
+
+How it works: CronJob `smart-report` in `sre-triage`, script `smart-report.sh`. It reuses the weekly digest's
+image, ExternalSecret, service account (no token) and egress policy; Prometheus instant queries only.
+`EXPECTED_DISKS` in `smart-report.yaml` is the number of disks that must report: change it when a node or a
+disk is added or removed.
+
+Alerts: a failed run fires `KubeJobFailed`; `SmartReportMissing` fires when no run succeeded for 33 days (or
+the CronJob is gone or suspended).
+
+Run it now (node2):
+
+```bash
+kubectl -n sre-triage create job --from=cronjob/smart-report smart-report-test
+kubectl -n sre-triage logs -f job/smart-report-test
+kubectl -n sre-triage delete job smart-report-test
+```
+
+Files:
+
+```
+kubernetes/platform/sre-triage/app/base/smart-report.sh
+kubernetes/platform/sre-triage/app/base/smart-report.yaml                          # CronJob
+kubernetes/platform/sre-triage/app/base/weekly-digest.yaml                         # shared network policy
+kubernetes/platform/kube-prometheus-stack/k3s-mixins/base/rules/weekly-digest-rules.yaml
+```
+
 ## Alerts and the sre agent
 
 <a id="alerts-and-the-sre-agent"></a>

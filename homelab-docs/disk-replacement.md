@@ -45,7 +45,9 @@ SMART on 2026-11-28, after phase 1 (all 4 worn disks replaced):
 | node2 | Crucial BX500 240 GB, USB | 35% | 10 CRC (same as 22 Nov) | 20,867 |
 | node-esp-1 | Crucial BX500 480 GB, SATA | 34% | none | 15,689 |
 
-No media errors (reported/offline uncorrectable, reallocations) on any disk. Re-run monthly and compare
+No media errors (reported/offline uncorrectable, reallocations) on any disk. Since 1 Dec 2026 a monthly ntfy
+message sums this up by itself ([alerting.md, Monthly SMART report](alerting.md#smart-report)); the manual run
+below is for full detail
 (pimaster). The USB Pis need `-d sat`; without it smartctl prints nothing through Ansible:
 
 ```bash

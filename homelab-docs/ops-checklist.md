@@ -482,6 +482,13 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   Real log check (node1): `sudo sh -c "grep -h 2026-11-29T1[5-9] /var/log/rustfs/rustfs.log*" | grep -ciE "timeout|error"` (low, no `Io error: timeout` bursts).
   **Mon 30 Nov morning (node2):** `full-20261130*` Completed with 0 errors and the backup target `AVAILABLE=true`.
   Red: roll back with `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7` and revert 3dfc2c29.
+  15:30-15:40 UTC (10 min, idle): 58% of one core, read 35 MB, write 22 MB, load 0.63, steady (57% before); beta.7
+  was 6.5%. Kept: likely the scanner's first pass over cached metadata. Roll back only if it climbs to 100%+
+  or the 30 Nov nightly fails.
+- [ ] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
+  SMART report"; replaces the manual monthly smartctl run). After the push: test job on node2
+  (`kubectl -n sre-triage create job --from=cronjob/smart-report smart-report-test`), the phone shows 8 disk
+  lines. Then the first scheduled message on Tue 1 Dec.
 - [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem

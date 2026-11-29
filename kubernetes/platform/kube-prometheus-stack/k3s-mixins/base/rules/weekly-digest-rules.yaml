@@ -1,4 +1,5 @@
-# Weekly status digest (CronJob sre-triage/weekly-digest, homelab-docs/alerting.md "Weekly digest").
+# Weekly status digest and monthly SMART report (CronJobs sre-triage/weekly-digest and smart-report,
+# homelab-docs/alerting.md "Weekly digest" and "Monthly SMART report").
 # Not generated from the mixins. A failed run already fires KubeJobFailed; this catches the job
 # not running at all (suspended, deleted, schedule broken) or never succeeding.
 apiVersion: monitoring.coreos.com/v1
@@ -31,6 +32,28 @@ spec:
         absent(kube_cronjob_info{namespace="sre-triage",cronjob="weekly-digest"})
         or
         (kube_cronjob_spec_suspend{namespace="sre-triage",cronjob="weekly-digest"} == 1)
+      for: 1h
+      labels:
+        severity: warning
+    # Same checks for the monthly SMART report (CronJob sre-triage/smart-report, 1st of the month):
+    # 33 days = one missed month plus 2 days of slack.
+    - alert: SmartReportMissing
+      annotations:
+        summary: No monthly SMART report sent for more than 33 days.
+        description: The smart-report CronJob in sre-triage has not completed for more than 33 days (or it is gone, or suspended), so the monthly disk report is not arriving. The real-time SMART alerts are not affected. Check `kubectl -n sre-triage get cronjob,jobs` and the last job's log. See homelab-docs/alerting.md, Monthly SMART report.
+        runbook: alerting.md#smart-report
+        runbook_url: https://github.com/marmila/picluster/blob/master/homelab-docs/alerting.md#smart-report
+      expr: |
+        (time() - kube_cronjob_status_last_successful_time{namespace="sre-triage",cronjob="smart-report"} > 33 * 86400)
+        or
+        (
+          (time() - kube_cronjob_created{namespace="sre-triage",cronjob="smart-report"} > 33 * 86400)
+          unless on (namespace, cronjob) kube_cronjob_status_last_successful_time{namespace="sre-triage",cronjob="smart-report"}
+        )
+        or
+        absent(kube_cronjob_info{namespace="sre-triage",cronjob="smart-report"})
+        or
+        (kube_cronjob_spec_suspend{namespace="sre-triage",cronjob="smart-report"} == 1)
       for: 1h
       labels:
         severity: warning

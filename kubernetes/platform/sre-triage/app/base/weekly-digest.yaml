@@ -99,7 +99,8 @@ spec:
               emptyDir:
                 sizeLimit: 16Mi
 ---
-# Egress: DNS, Prometheus, ntfy.sh. Nothing else; no ingress.
+# Egress: DNS, Prometheus, ntfy.sh. Nothing else; no ingress. Also used by the monthly
+# smart-report CronJob (smart-report.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -107,8 +108,10 @@ metadata:
   namespace: sre-triage
 spec:
   endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: weekly-digest
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [weekly-digest, smart-report]
   egress:
     - toEndpoints:
         - matchLabels:
