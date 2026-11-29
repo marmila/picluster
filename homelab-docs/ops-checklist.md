@@ -474,10 +474,12 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   in `~/rustfs-sys-2026-11-29.tgz` on node1; deploy 15:13 UTC, `NRestarts=0`; step 7 `secs=0` (beta.7 baseline the
   same day: 1 s); backup target `AVAILABLE=true`; manual backup `full-manual-56gcb` Completed 15:16-15:25
   (3,919 items, 14/14 Longhorn volume backups incl. 50 GB, 0 errors; last nightly on beta.7 took 9 min 24 s);
-  0 RustFS timeouts/errors in the journal. CPU about 80% over the first 12 min (startup + backup).
+  CPU about 80% over the first 12 min (startup + backup). The journal showed 0 errors, but RustFS logs to
+  `/var/log/rustfs/`, not the journal: that check is in the follow-up below.
 - [ ] **RustFS 1.0.7 follow-up:** idle CPU on node1 (`ps -o etime=,time= -p $(pgrep -x rustfs)` twice, 10 min
   apart: CPU time must grow < 3 min; 15:26 reading 9:37) and a restic backup against 1.0.7
   (`ansible node2 -b -m shell -a 'systemctl start restic-backup; systemctl status restic-backup --no-pager | tail -6'`).
+  Real log check (node1): `sudo sh -c "grep -h 2026-11-29T1[5-9] /var/log/rustfs/rustfs.log*" | grep -ciE "timeout|error"` (low, no `Io error: timeout` bursts).
   **Mon 30 Nov morning (node2):** `full-20261130*` Completed with 0 errors and the backup target `AVAILABLE=true`.
   Red: roll back with `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7` and revert 3dfc2c29.
 - [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
