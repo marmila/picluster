@@ -1,0 +1,22 @@
+# Keycloak SSO for the whole app (/, /api, /ws, /docs): any user of the picluster realm.
+# Browser session cookie is sent on the same-origin WebSocket upgrade, so /ws works too.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: threatmap
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: threatmap
+  oidc:
+    provider:
+      issuer: "https://iam.${CLUSTER_DOMAIN}/realms/picluster"
+    clientIDRef:
+      name: threatmap-oauth2-externalsecret
+    clientSecret:
+      name: threatmap-oauth2-externalsecret
+    redirectURL: "https://threatmap.${CLUSTER_DOMAIN}/oauth2/callback"
+    logoutPath: "/logout"
+    # Renew the session in the background so long-open map tabs keep reconnecting /ws
+    refreshToken: true

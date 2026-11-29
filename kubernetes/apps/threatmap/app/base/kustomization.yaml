@@ -9,3 +9,5 @@ resources:
   - backend.yaml
   - frontend.yaml
   - httproute.yaml
+  - oauth2-external-secret.yaml
+  - security-policy.yaml
