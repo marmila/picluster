@@ -485,10 +485,21 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   15:30-15:40 UTC (10 min, idle): 58% of one core, read 35 MB, write 22 MB, load 0.63, steady (57% before); beta.7
   was 6.5%. Kept: likely the scanner's first pass over cached metadata. Roll back only if it climbs to 100%+
   or the 30 Nov nightly fails.
+  Done 29 Nov: restic on 1.0.7 OK (node2 snapshot `4ff0c78b`, 17:48 UTC). Log check 15-19 UTC, by message:
+  `failed to check XL2 v1 format: xl file header not exists` 756 (a beta.7 bug: 144/h all day, 3,464 on 28 Nov,
+  last at 15:10:44, **0 on 1.0.7**); `TLS handshake failed` 50 (also on beta.7 that morning: client noise);
+  `GetBucketLocation` AccessDenied from restic (33 on 28 Nov: old, harmless, restic falls back to the default
+  region); 22 + 22 scanner usage-floor errors. CPU 15:30-17:49 about 50% (69 min in 139 min), steady.
+  Cause: the scanner looping on the usage floor (status `backoff` / `usage_floor_load_failed`,
+  `retry_count 23`, no completed cycle since 15:13). **Reset at 17:59:48 UTC** (runbook
+  [MINIO-001 step 8](../runbooks/components/s3-storage.md), backup `~/rustfs-usage-2026-11-29.tgz` on node1):
+  `http=200`, `bootstrap-pending`; after it `cycle_recovery` `healthy`, `retry_count 0`, first full cycle
+  finished 18:29:49 (about 60% CPU meanwhile). Open: at 18:35 the usage-floor error count was 46 (2 more
+  than before the reset) and CPU still about 53% (18:24-18:35): read those 2 lines and re-measure CPU; the
+  30 Nov nightly is still the gate.
 - [ ] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
-  SMART report"; replaces the manual monthly smartctl run). After the push: test job on node2
-  (`kubectl -n sre-triage create job --from=cronjob/smart-report smart-report-test`), the phone shows 8 disk
-  lines. Then the first scheduled message on Tue 1 Dec.
+  SMART report"; replaces the manual monthly smartctl run). Test job done 29 Nov (message on the phone).
+  Left: the first scheduled message on Tue 1 Dec 08:00.
 - [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem

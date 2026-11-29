@@ -62,6 +62,44 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep "<YYYY-MM-DDTHH:MM>" | head -20
 
    A few seconds is healthy. Run it after every RustFS upgrade, by day, and roll back if it takes more than
    about 60 s. Measured: `1.0.0-beta.7` 0-1 s, `1.0.4` 127-300 s, `1.0.7` 0 s (2026-11-29, now in git). The engine path changes with the Longhorn version (`ls /var/lib/longhorn/engine-binaries/`).
+   After every upgrade also check the scanner status (step 8).
+8. Scanner stuck on the usage floor. Signs:
+   - the log pair `Scanner usage floor is unreadable after recovery; attempting rebuild` /
+     `Scanner usage floor could not be loaded or rebuilt; stopping leader iteration for supervisor retry`
+     (`buckets/.usage.v2.json`) about every 10 minutes;
+   - RustFS idle CPU around 50% of one core instead of about 6%.
+
+   Only RustFS's own usage statistics and background checks are affected; reads, writes and every backup
+   keep working. Seen 2026-11-29 after the upgrade to `1.0.7`: the usage files written by beta.7/1.0.4
+   were not trusted (`has no authoritative baseline ... recover with POST
+   /rustfs/admin/v3/scanner/usage-state/reset using mode full-rebuild`). The same error already showed on beta.7
+   after the 1.0.4 rollback (postmortem 2026-11-24, action 6).
+   Status (node1; the root key from `/etc/rustfs/rustfs.conf` stays in shell variables, never printed):
+
+   ```bash
+   CONF=/etc/rustfs/rustfs.conf; R=us-east-1
+   AK=$(sudo sed -n 's/^RUSTFS_ACCESS_KEY=//p' $CONF | tr -d "\"'"); SK=$(sudo sed -n 's/^RUSTFS_SECRET_KEY=//p' $CONF | tr -d "\"'")
+   curl -sk --aws-sigv4 "aws:amz:$R:s3" --user "$AK:$SK" -o /tmp/scan.json -w 'http=%{http_code}\n' https://localhost:9091/rustfs/admin/v3/scanner/status
+   python3 -c 'import json;d=json.load(open("/tmp/scan.json"));[print(k,"=",json.dumps(d.get(k))[:400]) for k in ("freshness","cycle_recovery","leader_lock_last_error")]'
+   ```
+
+   Stuck: `cycle_recovery` shows `"state": "backoff"`, `"classification": "usage_floor_load_failed"` and a
+   `retry_count` above `max_retries`; `freshness` says `no completed cycle recorded`. Fix, in the same terminal
+   (save the usage files first, then the documented reset):
+
+   ```bash
+   sudo sh -c 'cd /storage/rustfs/.rustfs.sys && tar czf /home/marmila/rustfs-usage-$(date +%F).tgz buckets/.usage*'
+   curl -sk --aws-sigv4 "aws:amz:$R:s3" --user "$AK:$SK" -X POST -H 'Content-Type: application/json' \
+     -d '{"mode":"full-rebuild"}' -w '\nhttp=%{http_code}\n' https://localhost:9091/rustfs/admin/v3/scanner/usage-state/reset
+   unset AK SK
+   ```
+
+   Good: `http=200`, `"status":"reset"`, `"usage_state":"bootstrap-pending"`. It resets only
+   `buckets/.usage.v2.json`, `.usage.json` and `.usage.json.bkp`, never object data. A 500 about the leader lock:
+   wait 5 minutes and send it once more. A 500 `no trusted cycle or usage floor`: stop (upstream issue
+   rustfs/rustfs#8670). Afterwards `cycle_recovery` is `healthy` with `retry_count 0`, and the first full count
+   of every bucket runs (on node1: about 30 minutes at about 60% CPU, 2026-11-29 17:59-18:29 UTC). Then CPU
+   should fall back to about 6%. Run the reset once; if the errors come back, collect the log lines instead.
 
 Verify:
 
