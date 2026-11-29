@@ -23,7 +23,8 @@ spec:
                 - amd64
       containers:
         - name: frontend
-          image: ghcr.io/marmila/threatmap-frontend:latest
+          # Pinned to the CI-published sha- tag (threatmap repo, commit 944b2b9); keep in sync with the backend tag
+          image: ghcr.io/marmila/threatmap-frontend:sha-944b2b9b6b9eda5a39ea873d618df269d68aa383
           ports:
             - containerPort: 80
           livenessProbe:
