@@ -143,6 +143,11 @@ rustfs_url: "https://{{ rustfs_hostname }}:9091"
 # still skips 1.0.0-1.0.4 (.github/renovate/automerge.json5); test any newer version before deploying.
 # renovate: datasource=github-releases depName=rustfs/rustfs
 rustfs_server_version: 1.0.7
+# 1.0.7's scanner runs non-stop at default speed (~60% CPU on node1): every pass hits the 30-min cap
+# (runtime_budget) and the next starts 60 s later. slow = 10x sleep factor, 15 s max sleep
+# (rustfs docs/operations/scanner-runtime-controls.md; runbook MINIO-001 step 8). Written to
+# /etc/rustfs/rustfs.conf by the ricsanfre.rustfs role; needs deploy_rustfs.yml (restart).
+rustfs_server_env_extra: "RUSTFS_SCANNER_SPEED=slow"
 # renovate: datasource=github-releases depName=rustfs/cli
 rustfs_cli_version: v0.1.38
 
