@@ -101,7 +101,8 @@ Only drives **with DRAM cache and TLC flash** (2.1.2).
 | node3 | master, etcd (Pi) | BX500 240 GB, 47% (28 Nov: 48%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | most worn of the old disks; measure the rate monthly |
 | node2 | master, etcd (Pi) | BX500 240 GB, 35% (28 Nov: 35%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | same |
 
-Phase 1 (the 4 worn disks) done 28 Nov. Nothing else needs buying before 2027 on the 28 Nov numbers; the
+Phase 1 (the 4 worn disks) done 28 Nov, closed 30 Nov (first weekly TRIM clean on every Pi, final replica
+check as planned: disk-swap-plan 6 and 8). Nothing else needs buying before 2027 on the 28 Nov numbers; the
 `DiskWornOut` alert (silence expired) says when a disk gets close.
 
 Different sizes are fine: masters hold etcd, not Longhorn data, and Longhorn places replicas by free space.

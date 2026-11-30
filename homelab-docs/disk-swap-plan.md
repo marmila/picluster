@@ -683,7 +683,7 @@ kubectl -n databases get cluster postgres-keycloak -o jsonpath='{.status.current
 
 ## 6. After the swaps
 
-- [ ] **First Monday after the Pi swaps** (one check covers node6, node4 and node5 when they were all swapped in
+- [x] **First Monday after the Pi swaps** (done 30 Nov: every Pi trimmed, no reset or I/O error; one check covers node6, node4 and node5 when they were all swapped in
   the same week; TRIM itself is already checked by hand in 2.9): the weekly `fstrim.timer` ran cleanly (pimaster):
 
 ```bash
@@ -692,7 +692,10 @@ cd ~/picluster
 ```
 
 You want: "trimmed" lines, no reset or I/O error.
-- [ ] **Final replica check** (node2, helpers from 0.4):
+- [x] **Final replica check** (node2, helpers from 0.4). Done 30 Nov: Elasticsearch and Prometheus 2 each on
+  node-esp-1 + node-esp-2; Keycloak Postgres ×2 and `data-loki-write-0` 1 each; the other 10 at 3; all `healthy`
+  except `freqtrade-backtest-data` (detached, robustness `unknown`); 4 Longhorn nodes `SCHEDULABLE True`; 7 nodes
+  `Ready`.
 
 ```bash
 reps
@@ -839,8 +842,8 @@ You want: a cowrie count above 0, attack events in the backend log, `200`, attac
 
 ## 8. Close-out
 
-- [ ] Section 6 done (fstrim check, final replica check, `DiskWornOut` silence expired).
-- [ ] Progress table (disk-replacement.md 10) and ops-checklist: phase 1 closed, threatmap re-enabled.
-- [ ] Old disks: keep the four drives labelled "old" for a week after the last swap, then wipe them.
+- [x] Section 6 done (fstrim check, final replica check, `DiskWornOut` silence expired), 30 Nov.
+- [x] Progress table (disk-replacement.md 10) and ops-checklist: phase 1 closed 30 Nov, threatmap re-enabled 28 Nov.
+- [ ] Old disks: keep the four drives labelled "old" for a week after the last swap, then wipe them (~Sat 5 Dec).
 - [ ] Not part of phase 1, still open: postmortem 2026-11-24 action 1 (alert when the Longhorn backup target is
   unavailable); write amplification two weeks after each swap (section 6).

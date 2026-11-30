@@ -97,9 +97,37 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep "<YYYY-MM-DDTHH:MM>" | head -20
    Good: `http=200`, `"status":"reset"`, `"usage_state":"bootstrap-pending"`. It resets only
    `buckets/.usage.v2.json`, `.usage.json` and `.usage.json.bkp`, never object data. A 500 about the leader lock:
    wait 5 minutes and send it once more. A 500 `no trusted cycle or usage floor`: stop (upstream issue
-   rustfs/rustfs#8670). Afterwards `cycle_recovery` is `healthy` with `retry_count 0`, and the first full count
-   of every bucket runs (on node1: about 30 minutes at about 60% CPU, 2026-11-29 17:59-18:29 UTC). Then CPU
-   should fall back to about 6%. Run the reset once; if the errors come back, collect the log lines instead.
+   rustfs/rustfs#8670). Afterwards `cycle_recovery` is `healthy` with `retry_count 0` and the usage-floor errors
+   stop (node1: none after the 2026-11-29 reset). Run the reset once; if the errors come back, collect the log
+   lines instead.
+
+   **On node1 the scanner is now off** (`rustfs_server_env_extra: "RUSTFS_SCANNER_ENABLED=false"` in
+   `ansible/vars/picluster.yml`, 2026-11-30). On our data no pass ever finished: each stopped at the 30-min
+   `cycle_max_duration` (`last_cycle_partial_stage` `runtime_budget`). `RUSTFS_SCANNER_SPEED=slow` changed
+   nothing measurable (the sleep is capped at `max_wait`, 15 s with `slow`). It is of no use on this node:
+   single disk (nothing to heal from), no ILM rules in `terraform/minio`, the apps expire their own data, and
+   bucket sizes come from the `rustfs-bucket-metrics` timer. The repair manager stays on (`RUSTFS_HEAL_ENABLED`
+   default). Check: the status call above prints `"enabled": false`, `disabled by RUSTFS_SCANNER_ENABLED`. To turn
+   it back on, remove the line (or set `RUSTFS_SCANNER_SPEED=...` instead) and run `make deploy-rustfs`.
+   Turning it off did **not** lower node1's CPU (still ~50-60% in 15-30 s bursts at one full core, 2026-11-30):
+   that cause is still open (ops checklist, RustFS 1.0.7 follow-up).
+
+   With the scanner on, `Scanner detected corrupt object metadata` + `Heal storage request failed` once per object
+   and pass means a damaged `xl.meta` that a single disk cannot repair. On 2026-11-29 that was 78 Loki chunks in
+   `k3s-loki/fake/` from 2026-09-26 (power cut), not in Loki's index. They were moved aside, not deleted.
+   `/storage/rustfs` is readable only by root, so every test and move runs as root (a loop run as marmila sees
+   nothing and moves nothing):
+
+   ```bash
+   sudo grep -h "corrupt object metadata" /var/log/rustfs/rustfs.log | grep -oE '"metadata_path":"[^"]*"' | cut -d'"' -f4 | xargs -n1 dirname | sort -u > ~/corrupt.txt
+   Q=/storage/rustfs-quarantine-$(date +%F); L=~/corrupt.txt
+   sudo bash -c 'c=0; while read -r o; do [ -d "$o" ] && c=$((c+1)); done; echo "found: $c"' < $L
+   sudo bash -c 'Q='"$Q"'; while read -r o; do r=${o#/storage/rustfs/}; [ -d "$o" ] && mkdir -p "$Q/$(dirname "$r")" && mv -- "$o" "$Q/$r"; done' < $L
+   # undo: swap source and target
+   sudo bash -c 'Q='"$Q"'; while read -r o; do r=${o#/storage/rustfs/}; [ -d "$Q/$r" ] && mkdir -p "$(dirname "$o")" && mv -- "$Q/$r" "$o"; done' < $L
+   ```
+
+   Check first that the objects are not in use (for Loki: older than the retention).
 
 Verify:
 

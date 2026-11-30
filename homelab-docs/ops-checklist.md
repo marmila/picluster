@@ -445,8 +445,10 @@ Every command, in order: [disk-swap-plan.md](disk-swap-plan.md).
   no room for Elasticsearch (Pending until node-esp-2 was back, Fluentd crash-looped meanwhile) and Prometheus went
   to node6 (pod deleted after the join to put it back on amd64). The old MX500 shows "good" in CrystalDiskInfo only
   because Lifetime Remaining wrapped to 247 (raw: 109% used, 1,754 uncorrectable).
-- [ ] **First Monday after each Pi swap:** `fstrim.timer` ran with no `reset`/`I/O error` (task list 6).
-- [ ] **Final replica check** (task list 6): Elasticsearch/Prometheus 2 on the mini PCs, Keycloak/Loki write 1,
+- [x] **First Monday after each Pi swap:** `fstrim.timer` ran with no `reset`/`I/O error` (task list 6).
+  Done 30 Nov: every Pi trimmed overnight (node1 94.7 GiB, node3 17.2, node2 7.4, node4 3.8, node6 1.7, node5
+  1.1 GiB), no reset, no I/O error.
+- [x] **Final replica check** (task list 6), done 30 Nov, all as planned. **Phase 1 closed 30 Nov.** Elasticsearch/Prometheus 2 on the mini PCs, Keycloak/Loki write 1,
   the rest 3, every Longhorn node schedulable. These are the same counts as before the swaps; nothing goes up with
   the new disks (reasons in disk-replacement section 9). Keycloak/Loki write at 3 = recreated PVC, reapply
   disk-replacement 2.4.
@@ -490,16 +492,38 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   last at 15:10:44, **0 on 1.0.7**); `TLS handshake failed` 50 (also on beta.7 that morning: client noise);
   `GetBucketLocation` AccessDenied from restic (33 on 28 Nov: old, harmless, restic falls back to the default
   region); 22 + 22 scanner usage-floor errors. CPU 15:30-17:49 about 50% (69 min in 139 min), steady.
-  Cause: the scanner looping on the usage floor (status `backoff` / `usage_floor_load_failed`,
-  `retry_count 23`, no completed cycle since 15:13). **Reset at 17:59:48 UTC** (runbook
+  Scanner looping on the usage floor (status `backoff` / `usage_floor_load_failed`, `retry_count 23`, no
+  completed cycle since 15:13). **Reset at 17:59:48 UTC** (runbook
   [MINIO-001 step 8](../runbooks/components/s3-storage.md), backup `~/rustfs-usage-2026-11-29.tgz` on node1):
-  `http=200`, `bootstrap-pending`; after it `cycle_recovery` `healthy`, `retry_count 0`, first full cycle
-  finished 18:29:49 (about 60% CPU meanwhile). Open: at 18:35 the usage-floor error count was 46 (2 more
-  than before the reset) and CPU still about 53% (18:24-18:35): read those 2 lines and re-measure CPU; the
-  30 Nov nightly is still the gate.
+  `http=200`, `bootstrap-pending`; after it `cycle_recovery` `healthy`, `retry_count 0`, and **no usage-floor
+  error since** (the last pair is 17:55:43; the count of 46 read at 18:35 included that pair, it was not new).
+  The first pass after the reset stopped at its 30-min limit (18:29:49, `runtime_budget`); no pass ever
+  completed. It then found 78 `corrupt object metadata` objects in `k3s-loki/fake/` (repair fails: single
+  disk): chunks from 2026-09-26 12:42-14:47 UTC, written during the UPS power cut, never in Loki's index
+  (postmortem 2026-11-15 action 4, the 99 orphans left there).
+  **Mon 30 Nov:**
+  - [x] Nightly `full-20261130020032` Completed 02:00:32-02:06:13 (5 min 41 s; last beta.7 nightly 9 min 24 s),
+    0 errors, backup target `AVAILABLE=true`; RustFS log 00-06 UTC: 0 `Io error: timeout` (beta.7: ~260 a
+    night), 0 usage-floor errors; `/` 46%.
+  - [x] **B: the 78 corrupt Loki objects moved** to `/storage/rustfs-quarantine-2026-09-26/` (06:42:08 UTC,
+    78 `xl.meta`, 652K; list in `~/loki-corrupt-2026-09-26.txt` on node1; undo in MINIO-001 step 8). Loki: all
+    pods Running, 0 errors. The first try did nothing: the loop tested the paths as marmila, and
+    `/storage/rustfs` is root-only. Every check there must run as root.
+  - [x] **A: `RUSTFS_SCANNER_SPEED=slow`** (`ecd77db1`, deployed 06:40:53): no real change, 53% over the next
+    hour. Per-second CPU showed a strict rhythm: ~16 s at 102% (one core), ~17 s at ~10%.
+  - [x] **C: scanner off, `RUSTFS_SCANNER_ENABLED=false`** (`52bdc1aa`, deployed 17:57:01; status `enabled =
+    False`, `disabled by RUSTFS_SCANNER_ENABLED`). The scanner is no use here (single disk, no ILM rules, apps
+    expire their own data, bucket sizes from `rustfs-bucket-metrics`), so it stays off. **But the CPU did not
+    drop:** the 102% bursts go on (2:15 of CPU in the first 3:49, 59%). So the scanner was not the cause.
+    Longhorn after the restart: `system-backup list` `secs=0`, target `AVAILABLE=true`.
+  - [ ] **Open: find what makes the ~15-30 s one-core bursts.** Only 7 client connections, scanner off, heal
+    `not_started`, log clean. Next: per-second CPU next to per-client traffic on :9091 (which pod pulls data
+    during a burst). beta.7 at the same client load was 6.5%; 1.0.4 also ran hot. Backups are fine and faster,
+    so no rollback for CPU alone.
+  - [ ] Tue 1 - Thu 3 Dec: three clean nightlies close the 1.0.7 test.
 - [ ] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
   SMART report"; replaces the manual monthly smartctl run). Test job done 29 Nov (message on the phone).
-  Left: the first scheduled message on Tue 1 Dec 08:00.
+  Left: the first scheduled message on Tue 1 Dec 08:00 (and `SmartReportMissing` stays quiet).
 - [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem
