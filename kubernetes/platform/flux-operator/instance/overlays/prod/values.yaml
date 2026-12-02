@@ -15,17 +15,55 @@ instance:
       /test/
   kustomize:
     patches:
-      - # Increase the number of workers
+      - # Shared controller flags: the dependency requeue and a leader-election window that survives
+        # the latency spike of a CRD apply. A slow API used to exceed the default lease
+        # (15s/renew 10s) and kill the controller with "leader election lost", restarting every
+        # in-flight reconcile. Keep --requeue-dependency short: it multiplies through the dependency
+        # chain, so 30s made a full cascade ~3x slower.
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=5s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-lease-duration=60s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-renew-deadline=40s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-retry-period=5s
+        target:
+          kind: Deployment
+          name: (kustomize-controller|helm-controller|source-controller)
+      # Concurrency per controller, because only kustomize-controller drives the apply burst:
+      # measured busiest apiserver series 20 req/s at concurrency 20 vs 8 req/s at 3, and
+      # slow_apply 316/min vs 146/min. helm-controller applies release manifests; source-controller
+      # only fetches artifacts and needs no throttle.
+      - # kustomize-controller: the server-side applies (the writes)
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=4
+        target:
+          kind: Deployment
+          name: kustomize-controller
+      - # helm-controller: Helm upgrades
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=6
+        target:
+          kind: Deployment
+          name: helm-controller
+      - # source-controller: artifact fetches, no API write pressure
         patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=10
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --requeue-dependency=5s
         target:
           kind: Deployment
-          name: (kustomize-controller|helm-controller|source-controller)
+          name: source-controller
       - # Increase the memory limits
         patch: |
           apiVersion: apps/v1
@@ -43,11 +81,8 @@ instance:
         target:
           kind: Deployment
           name: (kustomize-controller|helm-controller|source-controller)
-      - # Enable in-memory kustomize builds
+      - # Enable in-memory kustomize builds (the concurrency override moved to the shared patch)
         patch: |
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=20
           - op: replace
             path: /spec/template/spec/volumes/0
             value:
