@@ -71,6 +71,12 @@ jsonnet -J vendor -e '(import "mixin.libsonnet").prometheusRules' > /tmp/rules.j
 
 mkdir -p "${OUT}/rules"
 
+# Local modification 4 (alerts only): the mixin annotates alerts with `message`, but this
+# cluster's ntfy template prints `summary` and `description` (homelab-docs/alerting.md, "Message
+# size"). Copy `message` into `description` so the text reaches the phone; `message` stays.
+jq '.groups |= map(.rules |= map(if .alert then .annotations.description = .annotations.message else . end))' \
+  /tmp/alerts.json > /tmp/alerts.tmp && mv /tmp/alerts.tmp /tmp/alerts.json
+
 for kind in alerts rules; do
   jq --arg name "tempo-${kind}" '
     {
