@@ -574,6 +574,25 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
 - [x] **20 Feb 2027:** `FluxResourceSuspended` silence `1d710e92` ends: re-enable threatmap or remove it.
   Done early: threatmap re-enabled 28 Nov (`16cd2c62`), silence expired.
 
+### 2 Dec: upstream digest #1020 (Flux tuning, Tempo metrics)
+Cherry-picked from ricsanfre/pi-cluster on `feature/upstream-flux-tuning-tempo-metrics`:
+- **Flux controllers** (`df1b5e79`, `fea2f216`): kustomize-controller ran `--concurrent=20` with the default
+  15s/10s leader election, the setup that made upstream's controllers restart with "leader election lost" on a
+  CRD-heavy chart update. Now kustomize 4, helm 6, source 10, `--requeue-dependency=5s`, leader election 60s/40s/5s.
+- **Tempo ServiceMonitors** (`49925149`): `metaMonitoring.serviceMonitor.enabled` in the prod overlay. Upstream's
+  `local-blocks` override in the same hunk was left out (not used here).
+- Not taken: Tempo mixin component and workflow (`14260420`..`d2d64b69`, later on its own branch), mixin regen
+  `5739f737` (one "No data" panel), runbooks/ADR/backlog docs, the Python 3.15 revert (never taken here).
+  Bookmark moved to `e56ddcce`.
+
+Checks on node2 after Flux syncs the branch:
+- [ ] Controllers carry the new args and do not restart:
+  `kubectl -n flux-system get deploy kustomize-controller helm-controller source-controller -o jsonpath='{range .items[*]}{.metadata.name}: {.spec.template.spec.containers[0].args}{"\n"}{end}'`
+  and `kubectl -n flux-system get pods` (RESTARTS stays put).
+- [ ] All Kustomizations Ready: `flux get kustomizations -A --status-selector ready=false` is empty.
+- [ ] Tempo scraped: `kubectl -n tempo get servicemonitors` lists one per component, and
+  `count by (job) (up{namespace="tempo"})` in Prometheus is non-empty.
+
 ---
 
 ## 2. node1 / RustFS follow-ups (read-only, node1)
