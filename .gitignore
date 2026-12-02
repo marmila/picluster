@@ -46,3 +46,7 @@
 # files into base/rules/ and components/monitoring/, so this is intermediate
 # output and must never be committed.
 /kubernetes/platform/kube-prometheus-stack/k3s-mixins/build/out/
+
+# Tempo mixins build staging. `make tempo-mixins` writes here and then copies the
+# dashboards into ../dashboards/, so this is intermediate output too.
+/kubernetes/platform/tempo/app/components/monitoring/build/out/
