@@ -608,14 +608,18 @@ monitoring component (ServiceMonitors moved there), 5 dashboards in the Observab
 recording rules, generated from the pinned Tempo release with a CI drift check. Local change: alerts get a
 `description` (copy of `message`) so ntfy shows the text. Details: [alerting.md](alerting.md#tempo-alerts-and-dashboards).
 
-Checks on node2 during the branch test:
-- [ ] Flux on the branch and everything Ready: `flux get sources git -n flux-system` shows the branch,
+Checks on node2 during the branch test (all passed 2026-12-02 ~21:20 CET; merged as PR #1022, `e7688de3`):
+- [x] Flux on the branch and everything Ready: `flux get sources git -n flux-system` shows the branch,
   `flux get ks -A | grep -vc True` is 1, `flux get helmreleases -n tempo` Ready.
-- [ ] Still 7 ServiceMonitors (now from the component): `kubectl -n tempo get servicemonitors`.
-- [ ] Rules and dashboards created: `kubectl -n tempo get prometheusrules` (tempo-alerts, tempo-rules),
+- [x] Still 7 ServiceMonitors (now from the component): `kubectl -n tempo get servicemonitors`.
+- [x] Rules and dashboards created: `kubectl -n tempo get prometheusrules` (tempo-alerts, tempo-rules),
   `kubectl -n tempo get grafanadashboards` (5, all synced).
-- [ ] Grafana → Observability folder shows the 5 Tempo dashboards with data (Tempo / Resources: ingester memory).
-- [ ] No Tempo alert firing: `kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool alert query --alertmanager.url=http://localhost:9093 | grep -i tempo` is empty.
+- [x] Grafana → Observability folder shows the 5 Tempo dashboards with data (Tempo / Resources: ingester memory).
+- [x] No Tempo alert firing: `kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool alert query --alertmanager.url=http://localhost:9093 | grep -i tempo` is empty.
+  Found during the test: tempo-app failed with `envsubst ... strict mode: "1"` (dashboard JSON holds `${1}`);
+  fixed with `kustomize.toolkit.fluxcd.io/substitute: disabled` on the dashboards ConfigMap (`89e6c83e`).
+  csi-external-snapshotter-app failed twice to fetch its GitHub bases (clone ~17 s vs kustomize's 27 s
+  git limit) and blocked 36 Kustomizations until retried; not related to this PR.
 - [ ] After merge, a week of quiet: any Tempo alert on the phone that is noise → silence, then decide
   (alerting.md "Tempo alerts and dashboards").
 
