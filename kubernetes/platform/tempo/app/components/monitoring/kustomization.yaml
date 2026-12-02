@@ -26,6 +26,11 @@ configMapGenerator:
   - name: tempo-dashboards
     options:
       disableNameSuffixHash: true
+      # The dashboard JSON holds Grafana/PromQL `${...}` references (e.g. `${1}` in label_replace).
+      # tempo-app runs Flux postBuild substitution in strict mode, which fails on them, so skip it
+      # for this ConfigMap only (same as the fluent-bit/fluentd configs).
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - dashboards/tempo-reads.json
       - dashboards/tempo-writes.json
