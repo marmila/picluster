@@ -103,14 +103,23 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep "<YYYY-MM-DDTHH:MM>" | head -20
 
    **On node1 the scanner is now off** (`rustfs_server_env_extra: "RUSTFS_SCANNER_ENABLED=false"` in
    `ansible/vars/picluster.yml`, 2026-11-30). On our data no pass ever finished: each stopped at the 30-min
-   `cycle_max_duration` (`last_cycle_partial_stage` `runtime_budget`). `RUSTFS_SCANNER_SPEED=slow` changed
-   nothing measurable (the sleep is capped at `max_wait`, 15 s with `slow`). It is of no use on this node:
-   single disk (nothing to heal from), no ILM rules in `terraform/minio`, the apps expire their own data, and
-   bucket sizes come from the `rustfs-bucket-metrics` timer. The repair manager stays on (`RUSTFS_HEAL_ENABLED`
-   default). Check: the status call above prints `"enabled": false`, `disabled by RUSTFS_SCANNER_ENABLED`. To turn
-   it back on, remove the line (or set `RUSTFS_SCANNER_SPEED=...` instead) and run `make deploy-rustfs`.
-   Turning it off did **not** lower node1's CPU (still ~50-60% in 15-30 s bursts at one full core, 2026-11-30):
-   that cause is still open (ops checklist, RustFS 1.0.7 follow-up).
+   `cycle_max_duration` (`last_cycle_partial_stage` `runtime_budget`), and it ran nonstop at ~60% CPU.
+   `RUSTFS_SCANNER_SPEED=slow` changed nothing measurable (the sleep is capped at `max_wait`, 15 s with `slow`).
+   Trade-off: the scanner is the only check that finds damaged objects (it found the 78 Loki chunks below),
+   though a single disk cannot repair them. No ILM rules exist in `terraform/minio`, and bucket sizes come from
+   the `rustfs-bucket-metrics` timer. Check: the status call above prints `"enabled": false`, `disabled by
+   RUSTFS_SCANNER_ENABLED`. To turn it back on, remove the line and run `make deploy-rustfs`.
+
+   **Idle CPU ~55-67% of one core on node1 (accepted 2026-12-02).** Turning the scanner off did not lower it.
+   It comes in 15-30 s bursts at one full core and is a silent background sweep: no client request triggers it,
+   nothing is logged even at debug level, and it walks the buckets in order (`k3s-barman`, `k3s-loki`,
+   `k3s-longhorn`, ...) from the top after each restart. No client is affected. If it ever matters: per the
+   RustFS 1.0.7 docs (`docs/operations/scanner-runtime-controls.md`, "Single-node, single-drive startup"),
+   `RUSTFS_SCANNER_ENABLED=false` alone keeps the heal manager and MRF consumer running; "maintenance off"
+   needs `RUSTFS_HEAL_ENABLED=false` as well (a second line in `rustfs_server_env_extra`, untested here).
+
+   Reading RustFS logs: `/var/log/rustfs` is root-only, so use `sudo sh -c 'cat /var/log/rustfs/*' | grep ...`.
+   `sudo wc -l < file` fails, because the `<` is opened by your own shell.
 
    With the scanner on, `Scanner detected corrupt object metadata` + `Heal storage request failed` once per object
    and pass means a damaged `xl.meta` that a single disk cannot repair. On 2026-11-29 that was 78 Loki chunks in

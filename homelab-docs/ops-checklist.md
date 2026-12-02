@@ -512,14 +512,20 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   - [x] **A: `RUSTFS_SCANNER_SPEED=slow`** (`ecd77db1`, deployed 06:40:53): no real change, 53% over the next
     hour. Per-second CPU showed a strict rhythm: ~16 s at 102% (one core), ~17 s at ~10%.
   - [x] **C: scanner off, `RUSTFS_SCANNER_ENABLED=false`** (`52bdc1aa`, deployed 17:57:01; status `enabled =
-    False`, `disabled by RUSTFS_SCANNER_ENABLED`). The scanner is no use here (single disk, no ILM rules, apps
-    expire their own data, bucket sizes from `rustfs-bucket-metrics`), so it stays off. **But the CPU did not
+    False`, `disabled by RUSTFS_SCANNER_ENABLED`). It stays off: on 1.0.7 it ran nonstop at ~60% CPU and
+    `slow` changed nothing. Trade-off: it is the only check that finds damaged objects (it found the 78 Loki
+    chunks), though a single disk cannot repair them. **But the CPU did not
     drop:** the 102% bursts go on (2:15 of CPU in the first 3:49, 59%). So the scanner was not the cause.
     Longhorn after the restart: `system-backup list` `secs=0`, target `AVAILABLE=true`.
-  - [ ] **Open: find what makes the ~15-30 s one-core bursts.** Only 7 client connections, scanner off, heal
-    `not_started`, log clean. Next: per-second CPU next to per-client traffic on :9091 (which pod pulls data
-    during a burst). beta.7 at the same client load was 6.5%; 1.0.4 also ran hot. Backups are fine and faster,
-    so no rollback for CPU alone.
+  - [x] **The ~15-30 s one-core bursts: accepted 2 Dec, not chased further.** Diagnosis 1-2 Dec: no client
+    drives them (no request before a burst, `ss` + `strace` timeline), debug logs show nothing, the binary is
+    stripped. It is a silent background sweep, bucket by bucket (`k3s-barman` → `k3s-loki` → `k3s-longhorn`),
+    starting over after each restart. Cost ~55-67% of one core (~15% of node1); backups faster than beta.7, 0
+    timeouts. If it ever matters: RustFS 1.0.7 docs (`docs/operations/scanner-runtime-controls.md`,
+    "Single-node, single-drive startup") say scanner-off alone keeps the heal manager and MRF running;
+    "maintenance off" needs `RUSTFS_HEAL_ENABLED=false` too (one more line in `rustfs_server_env_extra`,
+    untested).
+  - [ ] Next RustFS version: recheck node1's idle CPU after the MINIO-001 step 7 test.
   - [ ] Tue 1 - Thu 3 Dec: three clean nightlies close the 1.0.7 test.
 - [ ] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
   SMART report"; replaces the manual monthly smartctl run). Test job done 29 Nov (message on the phone).

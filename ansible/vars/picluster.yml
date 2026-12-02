@@ -143,12 +143,12 @@ rustfs_url: "https://{{ rustfs_hostname }}:9091"
 # still skips 1.0.0-1.0.4 (.github/renovate/automerge.json5); test any newer version before deploying.
 # renovate: datasource=github-releases depName=rustfs/rustfs
 rustfs_server_version: 1.0.7
-# Scanner off on node1 (2026-11-30): on our data no pass ever finished (30-min cap), and on a single disk
-# with no ILM rules it adds nothing: no redundancy to heal from, apps expire their own data, bucket sizes
-# come from rustfs-bucket-metrics. beta.7 ran with its scanner stopped for weeks. Heal manager stays on
-# (RUSTFS_HEAL_ENABLED default). Turning it off did NOT fix node1's ~50-60% RustFS CPU (still open, ops
-# checklist "RustFS 1.0.7 follow-up"). Runbook MINIO-001 step 8. Written to
-# /etc/rustfs/rustfs.conf by the ricsanfre.rustfs role; needs deploy_rustfs.yml (restart).
+# Scanner off on node1 (2026-11-30): on 1.0.7 no pass ever finished (30-min cap) and it ran nonstop at ~60%
+# CPU. Trade-off: it is the only check that finds damaged objects (found 78 Loki chunks), though one disk
+# cannot repair them. Heal manager stays on (RUSTFS_HEAL_ENABLED default). node1's remaining ~55% RustFS CPU
+# is a silent background sweep, accepted 2026-12-02; RustFS docs: full "maintenance off" also needs
+# RUSTFS_HEAL_ENABLED=false (untested). Runbook MINIO-001 step 8. Written to /etc/rustfs/rustfs.conf by the
+# ricsanfre.rustfs role; needs deploy_rustfs.yml (restart).
 rustfs_server_env_extra: "RUSTFS_SCANNER_ENABLED=false"
 # renovate: datasource=github-releases depName=rustfs/cli
 rustfs_cli_version: v0.1.38
