@@ -14,6 +14,7 @@ Contents:
 - [Backup, secrets, storage and scrape alerts](#backup-secrets-storage-and-scrape-alerts)
 - [Raspberry Pi under-voltage alerts](#raspberry-pi-under-voltage-alerts)
 - [Disk health (SMART) alerts](#disk-health-smart-alerts)
+- [Tempo alerts and dashboards](#tempo-alerts-and-dashboards)
 - [Alerts and the sre agent](#alerts-and-the-sre-agent)
 - [Mixin rule escaping](#mixin-rule-escaping)
 
@@ -459,6 +460,38 @@ ansible/roles/basic_setup/scripts/smart_metrics
 ansible/roles/basic_setup/tasks/smart_metrics.yml
 ansible/update_node_config.yml                      # make node-config-update
 kubernetes/platform/kube-prometheus-stack/k3s-mixins/base/rules/node-smart-rules.yaml
+```
+
+## Tempo alerts and dashboards
+
+Added 2026-12 from upstream (digest #1020, PR #1022). Before this, Tempo had no metrics at all; the ingester
+was OOMKilled 256 times in the week to 2026-11-20 and only the weekly digest noticed. The rules and the
+5 dashboards (Grafana folder **Observability**: Tempo / Reads, Writes, Resources, Tempo Operational, Rollout
+progress) come from the official Tempo mixin, generated from the release pinned in `build/src/pin.env`.
+
+The 27 alerts (18 critical, 9 warning) are upstream's, unchanged except one local change: the mixin
+only sets a `message` annotation, which the ntfy template does not print, so the generator copies it into
+`description`. They carry upstream's `runbook_url` (the Tempo mixin runbook), not a local runbook ID.
+
+| Area | Alerts |
+|---|---|
+| Ring health (15m) | `TempoCompactorUnhealthy`, `TempoIngesterUnhealthy`, `TempoMetricsGeneratorUnhealthy` (critical), `TempoDistributorUnhealthy` (warning) |
+| Ingester flushes and WAL | `TempoIngesterFlushesFailing`, `TempoIngesterReplayErrors` (critical), `TempoIngesterFlushesUnhealthy` (warning) |
+| Compaction and blocklist | `TempoCompactionsFailing`, `TempoBlockListRisingQuickly`, `TempoCompactorsTooManyOutstandingBlocks` (warning 6h, critical 24h) |
+| Backend polling, tenant index | `TempoPollsFailing`, `TempoTenantIndexFailures`, `TempoNoTenantIndexBuilders`, `TempoTenantIndexTooOld` |
+| Overrides | `TempoBadOverrides`, `TempoUserConfigurableOverridesReloadFailing`, `TempoProvisioningTooManyWrites` |
+| Not used here (no series, never fire) | block builder / partition lag, backend scheduler and worker, Vulture |
+
+If one turns out noisy on this single-ingester setup, silence it in Alertmanager first, then decide whether
+to drop it in `generate.sh` (a local modification, so the CI drift check stays green).
+
+Files:
+
+```
+kubernetes/platform/tempo/app/components/monitoring/rules/tempo-alerts.yaml   # generated, do not hand-edit
+kubernetes/platform/tempo/app/components/monitoring/rules/tempo-rules.yaml    # 6 recording rules
+kubernetes/platform/tempo/app/components/monitoring/build/                    # make tempo-mixins (Docker)
+.github/workflows/tempo-mixins.yml                                            # CI drift check
 ```
 
 ## Weekly digest

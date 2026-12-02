@@ -602,6 +602,23 @@ Merged as PR #1021 (`e857d2c7`) on 2 Dec without a branch test; issue #1020 clos
 - [x] Tempo scraped: `kubectl -n tempo get servicemonitors` lists 7 (one per component), HelmRelease `tempo`
   upgraded to v3 and Ready. Optional: `count by (job) (up{namespace="tempo"})` in Grafana Explore.
 
+### 2 Dec: Tempo dashboards and alerts (rest of #1020, PR #1022)
+Cherry-picked `14260420`, `ae3bd580`, `a7d30948`, `d2d64b69` on `feature/upstream-tempo-dashboards-alerts`:
+monitoring component (ServiceMonitors moved there), 5 dashboards in the Observability folder, 27 alerts + 6
+recording rules, generated from the pinned Tempo release with a CI drift check. Local change: alerts get a
+`description` (copy of `message`) so ntfy shows the text. Details: [alerting.md](alerting.md#tempo-alerts-and-dashboards).
+
+Checks on node2 during the branch test:
+- [ ] Flux on the branch and everything Ready: `flux get sources git -n flux-system` shows the branch,
+  `flux get ks -A | grep -vc True` is 1, `flux get helmreleases -n tempo` Ready.
+- [ ] Still 7 ServiceMonitors (now from the component): `kubectl -n tempo get servicemonitors`.
+- [ ] Rules and dashboards created: `kubectl -n tempo get prometheusrules` (tempo-alerts, tempo-rules),
+  `kubectl -n tempo get grafanadashboards` (5, all synced).
+- [ ] Grafana → Observability folder shows the 5 Tempo dashboards with data (Tempo / Resources: ingester memory).
+- [ ] No Tempo alert firing: `kubectl -n kube-prom-stack exec alertmanager-kube-prometheus-stack-0 -c alertmanager -- amtool alert query --alertmanager.url=http://localhost:9093 | grep -i tempo` is empty.
+- [ ] After merge, a week of quiet: any Tempo alert on the phone that is noise → silence, then decide
+  (alerting.md "Tempo alerts and dashboards").
+
 ---
 
 ## 2. node1 / RustFS follow-ups (read-only, node1)
