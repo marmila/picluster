@@ -120,3 +120,13 @@ instance:
         target:
           kind: Deployment
           name: helm-controller
+      - # Clone timeout for the root GitRepository (default 60s). On 1 Dec 2026 a slow
+        # GitHub clone timed out and every Kustomization was left without a source.
+        # A kubectl patch is reset by the flux-operator, so it has to be set here.
+        patch: |
+          - op: add
+            path: /spec/timeout
+            value: 5m
+        target:
+          kind: GitRepository
+          name: flux-system
