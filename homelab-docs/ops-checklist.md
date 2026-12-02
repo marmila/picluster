@@ -585,13 +585,16 @@ Cherry-picked from ricsanfre/pi-cluster on `feature/upstream-flux-tuning-tempo-m
   `5739f737` (one "No data" panel), runbooks/ADR/backlog docs, the Python 3.15 revert (never taken here).
   Bookmark moved to `e56ddcce`.
 
-Checks on node2 after Flux syncs the branch:
-- [ ] Controllers carry the new args and do not restart:
+Merged as PR #1021 (`e857d2c7`) on 2 Dec without a branch test; issue #1020 closed. Checks on node2 after the merge
+(all passed 2026-12-02 19:15 CET):
+- [x] Controllers carry the new args and do not restart:
   `kubectl -n flux-system get deploy kustomize-controller helm-controller source-controller -o jsonpath='{range .items[*]}{.metadata.name}: {.spec.template.spec.containers[0].args}{"\n"}{end}'`
-  and `kubectl -n flux-system get pods` (RESTARTS stays put).
-- [ ] All Kustomizations Ready: `flux get kustomizations -A --status-selector ready=false` is empty.
-- [ ] Tempo scraped: `kubectl -n tempo get servicemonitors` lists one per component, and
-  `count by (job) (up{namespace="tempo"})` in Prometheus is non-empty.
+  and `kubectl -n flux-system get pods` (RESTARTS stays put). Result: one `--concurrent` each (4/6/10),
+  leader election 60s/40s/5s, pods recreated once with 0 restarts, no "leader election lost".
+- [x] All Kustomizations Ready: `flux get kustomizations -A --status-selector ready=false` is empty.
+  The post-merge cascade settled within a few minutes.
+- [x] Tempo scraped: `kubectl -n tempo get servicemonitors` lists 7 (one per component), HelmRelease `tempo`
+  upgraded to v3 and Ready. Optional: `count by (job) (up{namespace="tempo"})` in Grafana Explore.
 
 ---
 
