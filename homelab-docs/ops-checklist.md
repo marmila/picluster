@@ -526,10 +526,14 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
     "maintenance off" needs `RUSTFS_HEAL_ENABLED=false` too (one more line in `rustfs_server_env_extra`,
     untested).
   - [ ] Next RustFS version: recheck node1's idle CPU after the MINIO-001 step 7 test.
-  - [ ] Tue 1 - Thu 3 Dec: three clean nightlies close the 1.0.7 test.
-- [ ] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
+  - [x] Tue 1 - Thu 3 Dec: three clean nightlies close the 1.0.7 test. Done 3 Dec: `full-20261201020034`,
+    `full-20261202020035`, `full-20261203020011` all Completed, 0 errors, 0 warnings; Longhorn target `true`, CNPG
+    archiving `True`. node1 checked clean after the CPU analysis: conf and running process match git (only
+    `RUSTFS_SCANNER_ENABLED=false` extra, log level `error`), no drop-ins, no debug tools or new packages.
+- [x] **Monthly SMART report** (CronJob `sre-triage/smart-report`, 1st of the month 08:00, alerting.md "Monthly
   SMART report"; replaces the manual monthly smartctl run). Test job done 29 Nov (message on the phone).
-  Left: the first scheduled message on Tue 1 Dec 08:00 (and `SmartReportMissing` stays quiet).
+  Left: the first scheduled message on Tue 1 Dec 08:00 (and `SmartReportMissing` stays quiet). Done 1 Dec: the
+  scheduled message arrived on the phone.
 - [x] ~~**RustFS test (PR #1007, now 1.0.7; use the version in its title).**~~ Done 29 Nov (above). Original plan: node1 runs `1.0.0-beta.7`, git agrees (`rustfs_server_version` in
   `ansible/vars/picluster.yml`). Pinned because 1.0.4 broke the Longhorn backup target on 24 Nov
   (`system-backup list` 127-300 s, every Longhorn backup failed; postmortem
@@ -564,7 +568,7 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
   OK when every node prints `restic 0.20.0`.
 
 **This week, other:**
-- [ ] CoreDNS: one pod restarted around the 22 Nov DNS timeout (Flux `Could not resolve host`). Check its last
+- [x] CoreDNS (done 2 Dec: all pods on node2, node3, node4 at 0 restarts, nothing to chase): one pod restarted around the 22 Nov DNS timeout (Flux `Could not resolve host`). Check its last
   termination reason: `kubectl -n kube-system get pods -l app.kubernetes.io/name=coredns -o jsonpath='{range .items[*]}{.metadata.name} {.spec.nodeName} {.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].lastState.terminated.reason} {.status.containerStatuses[0].lastState.terminated.finishedAt}{"
 "}{end}'`.
 - [x] (Closed 28 Nov: Elasticsearch and Prometheus have 2 copies on the mini PCs only after the swaps; Kafka stays
