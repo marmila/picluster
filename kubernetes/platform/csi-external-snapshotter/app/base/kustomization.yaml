@@ -1,9 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: kube-system
+# CSI Snapshot Controller v8.7.1 (https://github.com/kubernetes-csi/external-snapshotter),
+# vendored instead of fetched as remote bases: the GitHub fetch timed out on 2026-12-01 and
+# 2026-12-03 and blocked every Kustomization depending on csi-external-snapshotter-app.
+# To upgrade, re-run the "Regenerate" command at the top of each file with the new tag.
 resources:
-# Longhorn 1.8.1 is compatible with CSI Snapshot Controller 8.2.0
-# (https://github.com/kubernetes-csi/external-snapshotter)
-# In this version of CSI Snapshot Controller kustomization files are available
-- https://github.com/kubernetes-csi/external-snapshotter/client/config/crd/?ref=v8.7.1
-- https://github.com/kubernetes-csi/external-snapshotter/deploy/kubernetes/snapshot-controller/?ref=v8.7.1
+- crds.yaml
+- snapshot-controller.yaml
