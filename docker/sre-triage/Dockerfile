@@ -8,7 +8,7 @@ ARG CLAUDE_CODE_VERSION=2.1.332
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
 # renovate: datasource=github-releases depName=fluxcd/flux2
-ARG FLUX_VERSION=v2.10.0
+ARG FLUX_VERSION=v2.10.1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates coreutils curl git jq \
