@@ -12,6 +12,12 @@
 #
 # If a step fails the script exits without touching the file, so the file goes
 # stale and RustFSBucketMetricsMissing fires.
+#
+# Files that vanish during the walk are normal: Loki's compactor and Velero
+# delete objects while du and find run (3-5 minutes), and du/find then exit 1
+# with "No such file or directory". That made about one run a day fail from
+# 2026-11-28 and fired the alert on 2026-12-03. Only that error is ignored; any
+# other du/find error still stops the script (check_err).
 set -euo pipefail
 
 DATA="${1:-/storage/rustfs}"
@@ -25,21 +31,33 @@ work=$(mktemp -d)
 tmp=$(mktemp "$DIR/.rustfs_buckets.XXXXXX")
 trap 'rm -rf "$work" "$tmp"' EXIT
 
+# Stop on any du/find error except a path that was deleted during the walk.
+check_err() {
+  if grep -v 'No such file or directory' "$work/err" | grep -q .; then
+    cat "$work/err" >&2
+    exit 1
+  fi
+}
+
 # One line per bucket and metric, printed grouped by metric at the end.
 : > "$work/size"; : > "$work/orphans"; : > "$work/orphan_bytes"
 # The glob skips dot folders such as .rustfs.sys (RustFS metadata).
 for path in "$DATA"/*/; do
   path=${path%/}
   bucket=${path##*/}
-  size=$(du -sb "$path" | cut -f1)
-  find "$path" -type f -name xl.meta -printf '%h\n' | sort -u > "$work/meta"
-  find "$path" -type f -name part.1 -printf '%h\n' | sed 's|/[^/]*$||' | sort -u > "$work/data"
+  : > "$work/err"
+  size=$({ du -sb "$path" 2>>"$work/err" || true; } | cut -f1)
+  { find "$path" -ignore_readdir_race -type f -name xl.meta -printf '%h\n' 2>>"$work/err" || true; } \
+    | sort -u > "$work/meta"
+  { find "$path" -ignore_readdir_race -type f -name part.1 -printf '%h\n' 2>>"$work/err" || true; } \
+    | sed 's|/[^/]*$||' | sort -u > "$work/data"
   comm -13 "$work/meta" "$work/data" > "$work/orphan_dirs"
   n=$(wc -l < "$work/orphan_dirs")
   bytes=0
   if [ "$n" -gt 0 ]; then
-    bytes=$(tr '\n' '\0' < "$work/orphan_dirs" | du -scb --files0-from=- | tail -1 | cut -f1)
+    bytes=$(tr '\n' '\0' < "$work/orphan_dirs" | { du -scb --files0-from=- 2>>"$work/err" || true; } | tail -1 | cut -f1)
   fi
+  check_err
   echo "rustfs_bucket_size_bytes{bucket=\"$bucket\"} $size" >> "$work/size"
   echo "rustfs_bucket_orphan_objects{bucket=\"$bucket\"} $n" >> "$work/orphans"
   echo "rustfs_bucket_orphan_bytes{bucket=\"$bucket\"} $bytes" >> "$work/orphan_bytes"
