@@ -5,3 +5,4 @@ resources:
   - threatmap-kafka.yaml
   - threatmap-app.yaml
   - trading-app.yaml
+  - smb-automation-app.yaml

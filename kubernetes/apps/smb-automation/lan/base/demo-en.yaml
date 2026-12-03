@@ -1,0 +1,36 @@
+# English demo: https://demo-en.${CLUSTER_DOMAIN} on the LAN gateway, same Keycloak
+# client as the IT instance (second redirect URI).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: smb-automation-en
+spec:
+  parentRefs:
+    - name: lan-gateway
+      namespace: envoy-gateway-system
+      sectionName: https
+  hostnames:
+    - "demo-en.${CLUSTER_DOMAIN}"
+  rules:
+    - backendRefs:
+        - name: support-agent-en
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: smb-automation-en
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: smb-automation-en
+  oidc:
+    provider:
+      issuer: "https://iam.${CLUSTER_DOMAIN}/realms/picluster"
+    clientIDRef:
+      name: smb-automation-oauth2
+    clientSecret:
+      name: smb-automation-oauth2
+    redirectURL: "https://demo-en.${CLUSTER_DOMAIN}/oauth2/callback"
+    logoutPath: "/logout"

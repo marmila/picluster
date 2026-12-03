@@ -1,0 +1,18 @@
+# Private repo holding the demo's manifests (github.com/marmila/smb-automation).
+# Read-only deploy key from Vault (smb-automation/deploy-key). Only /deploy is synced;
+# the app source, tests and docs never reach the cluster.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: smb-automation
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: ssh://git@github.com/marmila/smb-automation
+  ref:
+    branch: main
+  secretRef:
+    name: smb-automation-deploy-key
+  ignore: |
+    /*
+    !/deploy/

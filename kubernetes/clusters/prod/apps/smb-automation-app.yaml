@@ -1,0 +1,102 @@
+# SMB-automation e-commerce support-agent demo. App manifests live in the private
+# repo marmila/smb-automation (/deploy), mirroring the trading-agent pattern.
+# Two instances: IT (demo.${CLUSTER_DOMAIN}) and EN (demo-en.${CLUSTER_DOMAIN}),
+# both behind Keycloak on the LAN gateway. See docs in that repo: docs/DEPLOY.cluster.md.
+---
+# GitRepository for the private repo + its read-only deploy key.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: smb-automation-source
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: external-secrets-config
+  path: ./kubernetes/apps/smb-automation/source/base
+  prune: true
+  wait: true
+---
+# Namespace + shared secrets (Anthropic key, OIDC client) + egress policy.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: smb-automation-common
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: smb-automation
+  dependsOn:
+    - name: smb-automation-source
+    - name: external-secrets-config
+  path: ./deploy/common
+  prune: true
+  wait: true
+---
+# Italian instance.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: smb-automation-it
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: smb-automation
+  dependsOn:
+    - name: smb-automation-common
+  path: ./deploy/it
+  prune: true
+  wait: false
+---
+# English instance.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: smb-automation-en
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: smb-automation
+  dependsOn:
+    - name: smb-automation-common
+  path: ./deploy/en
+  prune: true
+  wait: false
+---
+# HTTPRoutes + Keycloak SecurityPolicies on lan-gateway (need ${CLUSTER_DOMAIN}).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: smb-automation-lan
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: smb-automation-common
+    - name: smb-automation-it
+    - name: smb-automation-en
+    - name: envoy-gateway-config
+  path: ./kubernetes/apps/smb-automation/lan/base
+  prune: true
+  wait: false
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
