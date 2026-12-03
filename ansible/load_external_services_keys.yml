@@ -12,6 +12,7 @@
     threatmap_credentials_file: "~/.secrets/threatmap-credentials.ini"
     alertmanager_notifications_file: "~/.secrets/alertmanager-notifications.ini"
     sre_triage_file: "~/.secrets/sre-triage.ini"
+    smb_automation_credentials_file: "~/.secrets/smb-automation-credentials.ini"
     vault_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.secrets/vault.env"
 
   tasks:
@@ -34,6 +35,10 @@
               - MongoDB and Kafka passwords → auto-generated if not in Vault
           • Alertmanager notification URLs (ntfy, healthchecks.io) → read from ~/.secrets/alertmanager-notifications.ini
           • SRE triage agent (Claude token, ntfy topics) → read from ~/.secrets/sre-triage.ini, skipped if missing
+          • SMB-automation demo:
+              - Anthropic API key → read from ~/.secrets/smb-automation-credentials.ini
+              - oauth2 client-secret → auto-generated if not in Vault
+              - deploy key (ed25519) → auto-generated if not in Vault (register the public half on GitHub)
           • General Ansible variables
 
     - name: Include picluster variables
@@ -105,3 +110,7 @@
     - name: Load SRE triage agent credentials
       ansible.builtin.include_tasks:
         file: tasks/load_sre_triage_into_vault.yml
+
+    - name: Load SMB-automation demo credentials
+      ansible.builtin.include_tasks:
+        file: tasks/load_smb_automation_credentials_into_vault.yml
