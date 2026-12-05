@@ -359,7 +359,8 @@ restarted RustFS. Longhorn's `system-backup list` took 127-300 s (Longhorn gives
 and node-esp-2 alike, while `rc ls` and signed V1/V2 list requests on the same prefix answered in 0.1-0.3 s.
 RustFS sat at 113% CPU; a restart did not help. Runbook: MINIO-001 step 7. Postmortem:
 [incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md](../postmortems/incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md)
-(alert on an unavailable backup target, action 1: done 5 Dec, `LonghornBackupTargetUnavailable`).
+(alert on an unavailable backup target, action 1: done 5 Dec, `LonghornBackupTargetUnavailable`, `a109f7d8`;
+applied by longhorn-app, loaded by Prometheus, state `inactive`).
 
 - [x] **Rolled back to `1.0.0-beta.7`** (16:29 UTC, `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7`):
   `system-backup list` 0 s, target `AVAILABLE=true` at 16:34, RustFS CPU 6.5%.
@@ -509,6 +510,9 @@ root disk. Logrotate rule added (`basic_setup/tasks/rustfs_logrotate.yml`: daily
     78 `xl.meta`, 652K; list in `~/loki-corrupt-2026-09-26.txt` on node1; undo in MINIO-001 step 8). Loki: all
     pods Running, 0 errors. The first try did nothing: the loop tested the paths as marmila, and
     `/storage/rustfs` is root-only. Every check there must run as root.
+    Removed 5 Dec: the quarantine folder, `~/loki-corrupt-2026-09-26.txt` and the 29 Nov tarballs
+    (`~/rustfs-sys-2026-11-29.tgz`, `~/rustfs-usage-2026-11-29.tgz`); node1 `/` 46%. MINIO-001 step 8's undo no
+    longer applies to these 78 objects.
   - [x] **A: `RUSTFS_SCANNER_SPEED=slow`** (`ecd77db1`, deployed 06:40:53): no real change, 53% over the next
     hour. Per-second CPU showed a strict rhythm: ~16 s at 102% (one core), ~17 s at ~10%.
   - [x] **C: scanner off, `RUSTFS_SCANNER_ENABLED=false`** (`52bdc1aa`, deployed 17:57:01; status `enabled =
