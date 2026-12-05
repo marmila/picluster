@@ -359,7 +359,7 @@ restarted RustFS. Longhorn's `system-backup list` took 127-300 s (Longhorn gives
 and node-esp-2 alike, while `rc ls` and signed V1/V2 list requests on the same prefix answered in 0.1-0.3 s.
 RustFS sat at 113% CPU; a restart did not help. Runbook: MINIO-001 step 7. Postmortem:
 [incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md](../postmortems/incident-2026-11-24-rustfs-1.0.4-longhorn-backup-target.md)
-(open: alert on an unavailable backup target, action 1).
+(alert on an unavailable backup target, action 1: done 5 Dec, `LonghornBackupTargetUnavailable`).
 
 - [x] **Rolled back to `1.0.0-beta.7`** (16:29 UTC, `deploy_rustfs.yml -e rustfs_server_version=1.0.0-beta.7`):
   `system-backup list` 0 s, target `AVAILABLE=true` at 16:34, RustFS CPU 6.5%.

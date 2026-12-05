@@ -48,7 +48,8 @@ sudo sh -c 'cat /var/log/rustfs/*' | grep "<YYYY-MM-DDTHH:MM>" | head -20
    `rc ls` and plain S3 requests answer in under a second: a RustFS version problem. Seen 2026-11-24 on
    `1.0.4`: the call took 127-300 s, Longhorn gives up after about 2 minutes, and every Longhorn volume backup
    failed (`backup target default is not available`). Fixed by going back to `1.0.0-beta.7` (now pinned in
-   git). Time the call Longhorn makes (node2):
+   git). Alert: `LonghornBackupTargetUnavailable` (warning, 30 minutes, since 2026-12-05). Time the call
+   Longhorn makes (node2):
 
    ```bash
    NS=longhorn-system; BIN=/var/lib/longhorn/engine-binaries/docker.io-longhornio-longhorn-engine-v1.13.0/longhorn

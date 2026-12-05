@@ -46,6 +46,21 @@ spec:
         description: Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) cannot attach, so the pod using it cannot start. Usually the node's Longhorn instance-manager is not running (no CPU room on the node). Runbook LONGHORN-002.
         runbook: LONGHORN-002
         runbook_url: https://github.com/marmila/picluster/blob/master/runbooks/components/longhorn.md#runbook-longhorn-002
+    # longhorn_backup_target_status mirrors the backup target's conditions (1 = condition true), exported
+    # by the manager that owns the target. Longhorn checks the target every 5 minutes (pollInterval 300),
+    # so 30 minutes rides out one slow check or a RustFS restart. On 2026-11-23 the target was
+    # unavailable for 19 hours with no alert and every Longhorn volume backup failed (RustFS 1.0.4).
+    - alert: LonghornBackupTargetUnavailable
+      expr: |
+        max by (backup_target) (longhorn_backup_target_status{condition="unavailable"}) == 1
+      for: 30m
+      labels:
+        severity: warning
+      annotations:
+        summary: Longhorn backup target {{ $labels.backup_target }} is unavailable.
+        description: Longhorn has not been able to use backup target {{ $labels.backup_target }} (RustFS on node1) for 30 minutes, so every Longhorn volume backup, including the nightly Velero one, will fail. Usually RustFS is down or too slow for `system-backup list` (RustFS 1.0.4, 2026-11-24). Runbook MINIO-001 step 7.
+        runbook: MINIO-001
+        runbook_url: https://github.com/marmila/picluster/blob/master/runbooks/components/s3-storage.md#runbook-minio-001
     # longhorn_crd_instance_manager_info comes from kube-state-metrics (customResourceState in
     # kube-prometheus-stack/app/components/flux-monitoring/values.yaml), not from Longhorn.
     # After a Longhorn upgrade every node runs a second instance-manager; if the node has no CPU

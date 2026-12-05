@@ -844,6 +844,7 @@ You want: a cowrie count above 0, attack events in the backend log, `200`, attac
 
 - [x] Section 6 done (fstrim check, final replica check, `DiskWornOut` silence expired), 30 Nov.
 - [x] Progress table (disk-replacement.md 10) and ops-checklist: phase 1 closed 30 Nov, threatmap re-enabled 28 Nov.
-- [ ] Old disks: keep the four drives labelled "old" for a week after the last swap, then wipe them (~Sat 5 Dec).
-- [ ] Not part of phase 1, still open: postmortem 2026-11-24 action 1 (alert when the Longhorn backup target is
-  unavailable); write amplification two weeks after each swap (section 6).
+- [x] Old disks: keep the four drives labelled "old" for a week after the last swap, then wipe them. Wiped Sat 5 Dec
+  (diskpart `clean all`).
+- [ ] Not part of phase 1, still open: write amplification two weeks after each swap (section 6, ~12 Dec).
+  Postmortem 2026-11-24 action 1 (backup target alert) done 5 Dec.

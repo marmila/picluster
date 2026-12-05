@@ -346,6 +346,7 @@ Added 2026-11-08. Before this, nothing alerted on a sealed Vault, broken secret 
 | `LonghornVolumeFaulted` | a volume has no healthy replica for 5 minutes | critical | [LONGHORN-001](../runbooks/components/longhorn.md#runbook-longhorn-001) |
 | `LonghornVolumeStuckAttaching` | a volume has been `attaching` for 15 minutes (its pod cannot start) | critical | [LONGHORN-002](../runbooks/components/longhorn.md#runbook-longhorn-002) |
 | `LonghornInstanceManagerNotRunning` | an instance-manager has not been `running` for 15 minutes (kube-state-metrics `longhorn_crd_instance_manager_info`) | warning | [LONGHORN-002](../runbooks/components/longhorn.md#runbook-longhorn-002) |
+| `LonghornBackupTargetUnavailable` | the Longhorn backup target (RustFS) has been unavailable for 30 minutes, so volume backups will fail (`longhorn_backup_target_status`, added 2026-12-05 after the 24 Nov incident) | warning | [MINIO-001](../runbooks/components/s3-storage.md#runbook-minio-001) step 7 |
 | `ElasticsearchNotHealthy` | Elasticsearch not green or yellow for 15 minutes: red, unreachable, or no exporter data | critical | [ELASTIC-001](../runbooks/components/elastic-logging.md#runbook-elastic-001) |
 | `CNPGWALArchivingFailing` | Keycloak Postgres cannot archive WAL to RustFS for 15 minutes | critical | [PG-001](../runbooks/components/data-services.md#runbook-pg-001) |
 | `CNPGNoRecentBackup` | no Keycloak Postgres base backup in 26 hours | warning | [PG-001](../runbooks/components/data-services.md#runbook-pg-001) |

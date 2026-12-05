@@ -109,7 +109,7 @@ the disk incident.
 
 | # | Action | Status |
 |---|--------|--------|
-| 1 | Alert when the Longhorn backup target is unavailable for more than 30 minutes (Longhorn metric if one exists, otherwise a small check job), warning severity, runbook MINIO-001 step 7 | Open |
+| 1 | Alert when the Longhorn backup target is unavailable for more than 30 minutes (Longhorn metric if one exists, otherwise a small check job), warning severity, runbook MINIO-001 step 7 | Done 2026-12-05: `LonghornBackupTargetUnavailable` (Longhorn's own `longhorn_backup_target_status{condition="unavailable"}`, 30 min, warning to ntfy), in `kubernetes/platform/longhorn/app/components/monitor/longhorn-alert-rules.yaml` |
 | 2 | Pin RustFS to `1.0.0-beta.7` in git; Renovate skips 1.0.0-1.0.4 (`.github/renovate/automerge.json5`) | Done 2026-11-24 (`02da2901`) |
 | 3 | Test RustFS upgrades from the clients: by day, right after `make deploy-rustfs` run the Longhorn timing check (MINIO-001 step 7), check the backup target `AVAILABLE=true`, run a manual Velero backup | Done 2026-11-24: runbook MINIO-001 step 7, ops checklist. First used 2026-11-29 for 1.0.7: passed |
 | 4 | Deploy RustFS bumps soon after Renovate merges them, one version at a time, instead of letting them pile up | Partly done 2026-11-24: a RustFS bump is its own Renovate PR, out of the weekly bundle, never automerged (merge after the step 7 test). Deploying soon after is still manual (ops checklist "RustFS bumps are not applied by Flux") |
