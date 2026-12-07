@@ -20,6 +20,29 @@ ingester:
       memory: 1536Mi
 
 compactor:
+  # extraEnv replaces the base list (Helm does not merge lists), so the S3 credentials are
+  # repeated here next to GOMEMLIMIT. GOMEMLIMIT at ~80% of the 1Gi limit makes the Go GC work
+  # harder before the kernel OOM-kills the pod (upstream cd4b57ea6 uses 400MiB of 512Mi).
+  extraEnv:
+    - name: GOMEMLIMIT
+      value: "800MiB"
+    - name: S3_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: tempo-s3-secret
+          key: S3_ACCESS_KEY_ID
+    - name: S3_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: tempo-s3-secret
+          key: S3_SECRET_ACCESS_KEY
+  # Bound a single compaction job. The OOM is driven by the largest trace
+  # (vParquet4 row expansion), so GOMEMLIMIT does the heavy lifting; these
+  # keep the job small enough to finish.
+  config:
+    compaction:
+      max_block_bytes: 1073741824
+      max_compaction_objects: 1000000
   # 512Mi/200m was sized for steady-state; the first compaction pass after a long
   # crash-loop backlog (67971 objects / 2.6GB, never compacted) needs real headroom.
   resources:
