@@ -25,12 +25,12 @@ roles:
   - name: ricsanfre.rustfs
     version: v1.0.0
   - name: ricsanfre.backup
-    version: v1.1.5
+    version: v1.1.6
   - name: ricsanfre.vault
     version: v1.0.5
 collections:
   - name: community.general
-    version: 13.5.1
+    version: 13.5.2
   - name: kubernetes.core
     version: 6.6.0
   - name: community.hashi_vault
