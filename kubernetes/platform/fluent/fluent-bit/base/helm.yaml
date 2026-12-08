@@ -4,6 +4,9 @@ metadata:
   name: fluent-bit
 spec:
   interval: 30m
+  # The DaemonSet rolls one node at a time (~40 s per node on the Pis, 7 nodes): the 5m
+  # default timed out the 0.59.0 upgrade on 2026-12-08 and Helm rolled it back.
+  timeout: 15m
   chart:
     spec:
       chart: fluent-bit
