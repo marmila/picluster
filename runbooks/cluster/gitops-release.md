@@ -683,7 +683,7 @@ Notification: "Renovate: N automerge PR(s) stuck" on ntfy, from the `Renovate wa
 
 Procedure:
 
-1. Open the PR from the notification. Two cases:
+1. Open the PR from the notification. Three cases:
    - **A check failed** (most often `Validate prod manifests`). Open the failed check and use the table
      "Reading a failure" in `homelab-docs/update-automation.md`. Fix it in the PR branch, or close the PR if
      the release is bad (Renovate then skips that version).
@@ -694,6 +694,12 @@ Procedure:
      - Outside its merge day: Vault merges on Tuesday, CloudNativePG Wednesday, Istio Thursday, the weekly
        bundle Monday, all 10:00-18:00 Rome. Wait for the next window or merge by hand.
      - Merge conflict: tick the rebase box in the PR body.
+   - **Green checks, missed its window** (open less than 7 days). Renovate merges by itself
+     (`platformAutomerge: false`), so it needs a run inside 10:00-18:00 Rome on the merge day, with the branch
+     up to date and the checks green. It runs when Mend schedules it: in W48-W50 (2026) it either ran only
+     outside the window, or its run inside the window rebased the PR because master had moved, which restarts
+     the checks. Merge by hand when you can watch ntfy for an hour, or tick the run box in step 2 during the
+     window once the checks are green.
 2. To make Renovate run now: tick "Check this box to trigger a request for Renovate to run again" at the
    bottom of the Dependency Dashboard (issue #238).
 

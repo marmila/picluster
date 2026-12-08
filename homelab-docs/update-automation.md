@@ -211,6 +211,19 @@ wait. The automerged critical components (Vault, CloudNativePG, Istio) set it ba
 > `kubernetes/platform/flux-operator/instance/base/values.yaml` (**the Flux running in the cluster**).
 > They are one group, so that PR upgrades the cluster. It used to be called "Flux CLI", which hid that.
 
+### Vendored manifests: csi-external-snapshotter
+
+The snapshot CRDs and the snapshot-controller manifests are stored in git
+(`kubernetes/platform/csi-external-snapshotter/app/base/crds.yaml` and `snapshot-controller.yaml`), not
+fetched from GitHub as remote kustomize bases. The remote fetch timed out on 1 and 3 Dec 2026 and blocked about
+36 Kustomizations (Longhorn and Velero depend on it); vendored in #1025 at v8.7.1.
+
+Renovate only sees the controller image (`registry.k8s.io/sig-storage/snapshot-controller`) in the vendored
+file. When it bumps the image to a tag the vendored files are not on yet, re-vendor both files at that tag
+with the "Regenerate" command at the top of each file, then compare
+`kubectl kustomize kubernetes/platform/csi-external-snapshotter/app/overlays/prod` before and after: only the
+expected CRD and controller changes should differ.
+
 ### Stopping automerge
 
 To stop every automerge at once (for example during an incident), add this rule at the **end** of

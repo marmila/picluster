@@ -148,7 +148,9 @@ The **"Weekly maintenance YYYY-Www"** issue (label `maintenance`) opens at 07:00
 Renovate merges the **all non-major dependencies** PR on **Monday between 10:00 and 18:00 Rome time**, only when every check passes (see [update-automation.md](update-automation.md)).
 
 1. Before 10:00 you can still look at it: Renovate lists every package with links to release notes. Look for **breaking**, **removed**, **deprecated**, **migration**, **requires**. To hold one package back, untick it in the Dependency Dashboard.
-2. **Still open after 18:00?** A check failed. Open the PR → Checks → the failed one, and use the table in [update-automation.md](update-automation.md#reading-a-failure).
+2. **Still open after 18:00?** Two cases:
+   - **A check failed:** open the PR → Checks → the failed one, and use the table in [update-automation.md](update-automation.md#reading-a-failure).
+   - **All checks green:** Renovate had no run inside the window. It runs when Mend schedules it, not on our clock, and missed the window in W48, W49 and W50 (2026). Merge the PR by hand when you can watch ntfy for an hour, then run the health check (4.3). Runbook [GITOPS-011](../runbooks/cluster/gitops-release.md#runbook-gitops-011).
 3. After it merged: watch ntfy for an hour, or run the health check (4.3).
 
 ### 4.3 Health check (15 minutes after any merge)
@@ -170,6 +172,8 @@ echo "===== POSTGRES";         kubectl -n databases get clusters.postgresql.cnpg
 `Unknown` / "reconciliation in progress" for a few minutes right after a merge is normal.
 
 If a Kustomization says `DependencyNotReady`, it's only waiting. Follow the `dependency '…' is not ready` chain to the **one** that has a different reason: that's the one to fix.
+
+A HelmRelease `Failed` with `timeout waiting for: [DaemonSet/... status: 'InProgress']` while the new pods are healthy means the rollout is slower than the Helm timeout (5m by default), not broken: Helm rolls back and Flux retries. Raise `spec.timeout` in the HelmRelease's `base/helm.yaml`. fluent-bit was raised to 15m on 2026-12-08 for this reason (7 nodes, ~40 s each).
 
 ### 4.4 Close the issue
 

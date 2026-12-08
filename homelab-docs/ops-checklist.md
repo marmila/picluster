@@ -627,7 +627,8 @@ Checks on node2 during the branch test (all passed 2026-12-02 ~21:20 CET; merged
   Found during the test: tempo-app failed with `envsubst ... strict mode: "1"` (dashboard JSON holds `${1}`);
   fixed with `kustomize.toolkit.fluxcd.io/substitute: disabled` on the dashboards ConfigMap (`89e6c83e`).
   csi-external-snapshotter-app failed twice to fetch its GitHub bases (clone ~17 s vs kustomize's 27 s
-  git limit) and blocked 36 Kustomizations until retried; not related to this PR.
+  git limit) and blocked 36 Kustomizations until retried; not related to this PR. Fixed 2026-12-03: vendored
+  at v8.7.1 (#1025), see update-automation.md "Vendored manifests".
 - [ ] After merge, a week of quiet: any Tempo alert on the phone that is noise → silence, then decide
   (alerting.md "Tempo alerts and dashboards").
 
