@@ -8,7 +8,8 @@ helm = "4.3.2"
 opentofu = "1.13.9"
 
 # Herramienta via GitHub Releases
-"github:longhorn/cli" = "1.13.0"
+# No Windows build upstream (linux/darwin only): skipped on the Windows laptop.
+"github:longhorn/cli" = { version = "1.13.0", os = ["linux", "macos"] }
 
 # Versión más reciente estable
 cilium-cli = "0.20.2"
