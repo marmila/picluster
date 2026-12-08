@@ -1,6 +1,6 @@
 [tools]
 # Versiones específicas verificadas (Mayo 2026)
-kubectl = "1.37.2"
+kubectl = "1.37.3"
 flux2 = "2.10.1"
 velero = "1.18.4"
 istioctl = "1.31.3"
