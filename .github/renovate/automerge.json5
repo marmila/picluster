@@ -153,6 +153,19 @@
       allowedVersions: "<3.15",
     },
     {
+      // Velero server is 1.18.2 (chart 12.2.5); no chart ships 1.19 yet. Plugin v1.15 and CLI 1.19
+      // belong to Velero 1.19, so hold both until the chart bump (same as upstream #1964/#1963).
+      description: "velero-plugin-for-aws: v1.15 is for Velero 1.19; raise with the chart that ships 1.19",
+      matchDepNames: ["velero/velero-plugin-for-aws"],
+      allowedVersions: "<1.15",
+    },
+    {
+      description: "Velero CLI: stay on the server line (1.18) until the chart ships 1.19",
+      matchDepNames: ["velero", "vmware-tanzu/velero"],
+      matchDatasources: ["!helm"],
+      allowedVersions: "<1.19",
+    },
+    {
       description: "mongo client image (mongosh) must stay on the MongoDB server line",
       // Server version is set in kubernetes/apps/e-commerce/config/databases/base/mongodb-community.yaml
       // (8.0.x, not tracked by Renovate). Raise this cap when the server is upgraded.
