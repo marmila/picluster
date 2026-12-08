@@ -1,5 +1,12 @@
 # tempo helm values (base)
 
+# Pin the image independently of the chart appVersion (1.64.0 ships 2.10.0).
+# 2.10.10 carries the security fixes; the mixin pin in components/monitoring
+# must match this tag, not the chart appVersion.
+tempo:
+  image:
+    tag: "2.10.10"
+
 streamOverHTTPEnabled: true
 
 # Enable trace ingestion
