@@ -126,10 +126,19 @@
     {
       description: "Blocked packages: own PRs, never grouped or automerged",
       // Add a package here (and to the negated list above) to block it.
-      // python: runner image is python:3.14-slim; 3.15 bump was reverted upstream (bceb9cd9).
       // elastic/elasticsearch is not blocked (2026-11-24): like upstream, 8.x patches go in the
       // weekly bundle; only ES 9 is dangerous and the <9 cap below keeps it out.
-      matchDepNames: ["ubuntu", "python"],
+      matchDepNames: ["ubuntu"],
+      automerge: false,
+      addLabels: ["blocked"],
+    },
+    {
+      description: "Blocked: python base image of the ansible runner only",
+      // Runner image is python:3.14-slim and pyproject requires <3.15; 3.15 bump was reverted
+      // upstream (bceb9cd9). Other python images (Longhorn snapshot-cleanup CronJob, stdlib only)
+      // are not blocked: own PR (still out of the bundle via "!python" above), merged by hand.
+      matchDepNames: ["python"],
+      matchFileNames: ["ansible-runner/Dockerfile"],
       automerge: false,
       addLabels: ["blocked"],
     },
