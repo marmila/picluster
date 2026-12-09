@@ -134,8 +134,8 @@
     },
     {
       description: "Blocked: python base image of the ansible runner only",
-      // Runner image is python:3.14-slim and pyproject requires <3.15; 3.15 bump was reverted
-      // upstream (bceb9cd9). Other python images (Longhorn snapshot-cleanup CronJob, stdlib only)
+      // Runner image is python:3.15-slim and pyproject requires <3.16 (upstream 7ba3bb5f). Bump
+      // Dockerfile, .python-version, pyproject and uv.lock together. Other python images (Longhorn snapshot-cleanup CronJob, stdlib only)
       // are not blocked: own PR (still out of the bundle via "!python" above), merged by hand.
       matchDepNames: ["python"],
       matchFileNames: ["ansible-runner/Dockerfile"],
@@ -157,9 +157,9 @@
       allowedVersions: "<9",
     },
     {
-      description: "python: runner image is python:3.14-slim and pyproject requires <3.15; raise with Dockerfile, .python-version and uv.lock together",
+      description: "python: runner image is python:3.15-slim and pyproject requires <3.16; raise with Dockerfile, .python-version and uv.lock together",
       matchDepNames: ["python"],
-      allowedVersions: "<3.15",
+      allowedVersions: "<3.16",
     },
     {
       // Velero server is 1.18.2 (chart 12.2.5); no chart ships 1.19 yet. Plugin v1.15 and CLI 1.19
@@ -183,10 +183,10 @@
     },
     {
       description: "ansible-core must stay within what the prometheus.prometheus collection supports",
-      // prometheus.prometheus 0.30.x requires ansible-core <=2.21.99, so 2.22 breaks the runner image build
-      // (ansible-galaxy collection install). Raise this cap when a collection release supports the next version.
+      // prometheus.prometheus 0.31.0 supports ansible-core 2.22 (0.30.x stopped at 2.21). The next minor can break
+      // the runner image build (ansible-galaxy collection install). Raise this cap when a collection release supports it.
       matchDepNames: ["ansible-core"],
-      allowedVersions: "<2.22",
+      allowedVersions: "<2.23",
     },
     {
       description: "RustFS 1.0.0-1.0.4 break Longhorn's backup target; node1 stays on 1.0.0-beta.7",
