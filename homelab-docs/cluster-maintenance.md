@@ -97,6 +97,7 @@ Automerge uses **branch automerge**: Renovate pushes straight to `master` once C
 | `velero/velero-plugin-for-aws` | capped `<1.15` | plugin v1.15 is for Velero 1.19; the server is 1.18.2 (chart 12.2.5). Renovate had merged v1.15.0, reverted to v1.14.4 on 2026-12-08 (upstream blocks the same, #1964) | a velero chart ships appVersion 1.19: raise with the chart bump, after a test restore |
 | Velero CLI (`velero`, `vmware-tanzu/velero`) | capped `<1.19` | the CLI stays on the server's line (1.18) | same as the plugin |
 | Istio charts (`base`, `cni`, `istiod`, `ztunnel`) | capped `<1.31`; istioctl (`istio/istio`) `<1.32` | the cluster runs 1.30 and Istio upgrades one minor version at a time; without the cap Renovate jumped 1.30 → 1.32 | you do the next minor: raise both caps by one ([7.6](#76-istio-minor-upgrade-130--131--132)) |
+| `grafana/tempo` (image tag in `tempo/app/base/values.yaml` and the mixin pin in `build/src/pin.env`) | capped `<3` | the `tempo-distributed` 1.x chart runs Tempo 2.x. The image is set apart from the chart's appVersion (2.10.10 on chart 1.64.0, #1033) and the pin must equal the image tag; both move in the Tempo group | you move to the 3.x chart line (upstream ADR 0014): raise the cap in the same PR |
 
 Blocked packages never join a group and are never automerged. Their PRs get the `blocked` label automatically. **Blocking covers the whole package**, every version. That is why Elasticsearch is only capped, not blocked: a block would also stop its harmless 8.x patches (upstream merges those normally; only ES 9 is dangerous).
 
@@ -115,6 +116,7 @@ Each blocked package also has a version cap. Without one, the PR for the blocked
 | Pending Status Checks | waiting the 3-day release age, or CI | nothing; it appears on its own |
 | Open | PRs that exist | tick to rebase or retry |
 | Detected Dependencies | everything Renovate tracks | reference |
+| "Check this box to trigger a request for Renovate to run again" (bottom) | makes Renovate run within about a minute | the Renovate nudge workflow ticks it at 10:30, 13:30 and 16:00 Rome on weekdays ([update-automation.md](update-automation.md#making-renovate-run-inside-the-window)); tick it yourself any time |
 | Repository Problems | config or lookup warnings | fix if new |
 
 ### 2.6 Closing a Renovate PR

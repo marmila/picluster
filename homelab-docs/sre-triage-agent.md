@@ -116,7 +116,7 @@ Remaining risks, accepted:
 
 ```text
 docker/sre-triage/
-├── Dockerfile              # node:22-bookworm-slim + Claude Code + kubectl + flux + git, jq, curl
+├── Dockerfile              # node:26-bookworm-slim + Claude Code + kubectl + flux + git, jq, curl
 ├── listener.sh             # subscribes to the command topic, runs triages, posts reports
 ├── agents.json             # "sre-triage" agent: prompt and allowed tools
 └── settings.json           # Claude Code permissions (allow / deny lists)
@@ -173,7 +173,7 @@ Generate the command topic name with `openssl rand -hex 16`.
 
 `docker/sre-triage/Dockerfile`, versions pinned (Renovate can update them later):
 
-- base `node:22-bookworm-slim` (multi-arch)
+- base `node:26-bookworm-slim` (multi-arch; node 22 until 2026-12-09, #987)
 - Claude Code at a pinned version from npm (`@anthropic-ai/claude-code@<version>`), decided in phase 0: Renovate
   tracks npm versions, the native installer it cannot follow
 - kubectl and flux at the versions in `.mise.toml`
