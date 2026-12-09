@@ -152,7 +152,7 @@ Renovate merges the **all non-major dependencies** PR on **Monday between 10:00 
 1. Before 10:00 you can still look at it: Renovate lists every package with links to release notes. Look for **breaking**, **removed**, **deprecated**, **migration**, **requires**. To hold one package back, untick it in the Dependency Dashboard.
 2. **Still open after 18:00?** Two cases:
    - **A check failed:** open the PR → Checks → the failed one, and use the table in [update-automation.md](update-automation.md#reading-a-failure).
-   - **All checks green:** Renovate had no run inside the window. It runs when Mend schedules it, not on our clock, and missed the window in W48, W49 and W50 (2026). Merge the PR by hand when you can watch ntfy for an hour, then run the health check (4.3). Runbook [GITOPS-011](../runbooks/cluster/gitops-release.md#runbook-gitops-011).
+   - **All checks green:** Renovate had no usable run inside the window. It runs when Mend schedules it, not on our clock, and missed the window in W48, W49 and W50 (2026). Since W51 the Renovate nudge workflow makes it run at 10:30, 13:30 and 16:00 Rome, so this should be rare: check Actions → Renovate nudge for a failed run. Merge the PR by hand when you can watch ntfy for an hour, then run the health check (4.3). Runbook [GITOPS-011](../runbooks/cluster/gitops-release.md#runbook-gitops-011).
 3. After it merged: watch ntfy for an hour, or run the health check (4.3).
 
 ### 4.3 Health check (15 minutes after any merge)

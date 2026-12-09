@@ -118,6 +118,19 @@ only on **weekdays between 10:00 and 18:00 Europe/Rome**. Renovate does the merg
 A PR whose check fails stays open, with the failure on it: nothing broken is merged. Renovate tries again
 on the next run, and the weekly issue lists it.
 
+### Making Renovate run inside the window
+
+The hosted Renovate app runs when Mend schedules it, not on our clock. In W48, W49 and W50 (2026) it had
+no usable run inside the window, so the green weekly bundle waited for a manual merge. GitHub auto-merge
+(`platformAutomerge: true`) is not the fix: it merges as soon as the checks pass, at any hour, because
+Renovate enables it when it creates the PR.
+
+Instead, [.github/workflows/renovate-nudge.yml](../.github/workflows/renovate-nudge.yml) ticks the "run
+again" box on the Dependency Dashboard (issue #238) on weekdays at 09:30, 12:30 and 15:00 UTC (10:30,
+13:30 and 16:00 Rome in winter, an hour later in summer). Renovate runs within a few minutes and merges
+whatever its rules allow at that moment. Three runs, because a run that has to rebase a PR restarts its
+checks: the next run finds them green. To run it by hand: Actions → Renovate nudge → Run workflow.
+
 ### What stays manual, and why
 
 | What | Why |
