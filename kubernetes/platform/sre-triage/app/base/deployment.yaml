@@ -30,7 +30,7 @@ spec:
       containers:
         - name: listener
           # Built by .github/workflows/build-sre-triage.yml from docker/sre-triage/
-          image: ghcr.io/marmila/sre-triage:sha-146fd89
+          image: ghcr.io/marmila/sre-triage:sha-d6a3a51
           env:
             - name: TRIAGE_MODEL
               value: sonnet

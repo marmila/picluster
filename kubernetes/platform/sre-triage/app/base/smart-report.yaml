@@ -40,7 +40,7 @@ spec:
           containers:
             - name: report
               # Same image as deployment.yaml (keep the tags in sync).
-              image: ghcr.io/marmila/sre-triage:sha-146fd89
+              image: ghcr.io/marmila/sre-triage:sha-d6a3a51
               command: ["bash", "/scripts/smart-report.sh"]
               env:
                 - name: PROM_URL
