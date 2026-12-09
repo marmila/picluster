@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           issue=$(gh issue list --repo "$REPO" --author 'app/renovate' --state open \
-            --search 'Dependency Dashboard in:title' --json number --jq '.[0].number // empty')
+            --search 'Dashboard in:title' --json number --jq '.[0].number // empty')
           if [ -z "$issue" ]; then
             echo "::error::No open Dependency Dashboard issue from Renovate"
             exit 1
