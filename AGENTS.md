@@ -155,7 +155,7 @@ The cluster is designed to be fully redeployable from scratch using this chain.
 ### Ansible runner (`ansible-runner/`)
 
 A Docker container providing a consistent execution environment:
-- Built from `python:3.14-slim` with OpenTofu, kubectl, helm, uv, and Ansible collections/roles baked in.
+- Built from `python:3.15-slim` with OpenTofu, kubectl, helm, uv, and Ansible collections/roles baked in.
 - Mounts `ansible/`, `kubernetes/`, `terraform/`, SSH keys, kubeconfig, and secrets from the host.
 - `ansible-runner.sh` runs commands via `docker exec` by default; `ANSIBLE_RUNNER_MODE=local` uses
   local `uv run` instead.

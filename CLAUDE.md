@@ -110,13 +110,13 @@ The cluster is designed to be fully redeployable from scratch using this chain.
 - **Playbooks**: Top-level playbooks in `ansible/*.yml` — each maps to a Makefile target. Key ones: `setup_picluster.yml` (node/external host config, tag-filtered), `k3s_install.yml`, `k3s_bootstrap.yml` (installs FluxCD and bootstraps cluster services), `external_services.yml` (Vault/RustFS deployment), `deploy_rustfs.yml` (RustFS S3 server install).
 - **Roles**: Custom roles in `ansible/roles/` — `basic_setup`, `dns`, `haproxy`, `pxe-server`.
 - **Group vars**: `ansible/group_vars/all.yml` (global), `k3s_cluster.yml`, `k3s_master.yml`, `external.yml`, `control.yml`.
-- **Python deps**: Managed by `uv` via `ansible/pyproject.toml` and `ansible/uv.lock`. Key deps: `ansible-core==2.20.5`, `kubernetes`, `hvac` (Vault client), `certbot` + `certbot-dns-ionos`.
+- **Python deps**: Managed by `uv` via `ansible/pyproject.toml` and `ansible/uv.lock`. Key deps: `ansible-core==2.22.1`, `kubernetes`, `hvac` (Vault client), `certbot` + `certbot-dns-ionos`.
 - **Lint config**: `ansible/.yamllint` (extends default, 180-char line limit as warning, ignores `.venv/`, roles, docs).
 
 ### Ansible runner (`ansible-runner/`)
 
 A Docker container that provides a consistent Ansible execution environment with all tooling pre-installed:
-- Built from `python:3.14-slim` with OpenTofu, kubectl, helm, uv, and ansible collections/roles baked in.
+- Built from `python:3.15-slim` with OpenTofu, kubectl, helm, uv, and ansible collections/roles baked in.
 - Mounts `ansible/`, `kubernetes/`, `terraform/`, SSH keys, kubeconfig, and secrets from the host.
 - The wrapper script `ansible-runner.sh` runs commands via `docker exec` by default; set `ANSIBLE_RUNNER_MODE=local` to use local `uv run` instead.
 
