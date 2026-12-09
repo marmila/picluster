@@ -1,5 +1,13 @@
 # tempo helm values (base)
 
+# Pin the image independently of the chart appVersion (1.64.0 ships 2.10.0).
+# 2.10.10 carries the security fixes; the mixin pin in components/monitoring
+# must match this tag, not the chart appVersion. Renovate bumps both in the Tempo group.
+tempo:
+  image:
+    # renovate: datasource=docker depName=grafana/tempo
+    tag: 2.10.10
+
 streamOverHTTPEnabled: true
 
 # Enable trace ingestion
@@ -16,8 +24,8 @@ traces:
       enabled: true
     thriftHttp:
       enabled: true
-  opencensus:
-    enabled: true
+  # NOTE: the opencensus receiver was removed in Tempo 2.10.x; enabling it
+  # makes the distributor crash on config load. OTel SDKs use OTLP.
 
 # Configure S3 backend
 storage:

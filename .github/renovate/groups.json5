@@ -142,7 +142,9 @@
       "matchPackageNames": [
         "/tempo/"
       ],
-      "matchDatasources": ["helm", "github-tags"],
+      // docker: the image tag in tempo/app/base/values.yaml (tempo.image.tag), which the pin
+      // must equal since the image is set apart from the chart appVersion.
+      "matchDatasources": ["helm", "github-tags", "docker"],
       // The dashboards in kubernetes/platform/tempo/app/components/monitoring/dashboards are
       // generated from the Tempo release tag (build/src/pin.env), and the mixin that produces
       // them ships inside that same release. The Helm chart and the pin therefore have to move
