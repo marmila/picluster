@@ -1,23 +1,18 @@
 ---
-# Makes Renovate run inside the automerge window (weekdays 10:00-18:00 Europe/Rome).
-#
-# The hosted Renovate app runs on its own timetable. On W48, W49 and W50 it had no run
-# inside the window, so a green weekly bundle waited for a manual merge. GitHub auto-merge
-# (platformAutomerge) would not wait for the window, so Renovate keeps merging by itself and
-# this workflow only gives it runs at the right time: it ticks the "run again" checkbox on
-# the Dependency Dashboard issue, which makes the app run within a few minutes. All the
+# Manual "run Renovate now" button: ticks the "run again" checkbox on the Dependency
+# Dashboard issue, which makes the hosted Renovate app run within a few minutes. All the
 # automerge rules (checks green, window, one critical component per weekday) still apply.
 #
-# Three runs a day: if the first one rebases a PR, its checks are green by the next one.
+# Run it from Actions -> Renovate nudge -> Run workflow, or:
+#   gh workflow run renovate-nudge.yml -R marmila/picluster
+#
+# It had a weekday schedule (2026-12-09/10) to put Renovate runs inside the automerge window.
+# Dropped: GitHub starts scheduled workflows in this repo 9 to 21 hours late, so the runs
+# landed outside the window. A green weekly bundle is merged by hand on Monday evening.
 # Runbook: runbooks/cluster/gitops-release.md#runbook-gitops-011
 name: Renovate nudge
 
 'on':
-  schedule:
-    # UTC: 10:30 / 13:30 / 16:00 Rome in winter, 11:30 / 14:30 / 17:00 in summer
-    - cron: '30 9 * * 1-5'
-    - cron: '30 12 * * 1-5'
-    - cron: '0 15 * * 1-5'
   workflow_dispatch:
 
 permissions:

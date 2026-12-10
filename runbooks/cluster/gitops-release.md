@@ -698,11 +698,10 @@ Procedure:
      (`platformAutomerge: false`), so it needs a run inside 10:00-18:00 Rome on the merge day, with the branch
      up to date and the checks green. It runs when Mend schedules it: in W48-W50 (2026) it either ran only
      outside the window, or its run inside the window rebased the PR because master had moved, which restarts
-     the checks. Since 2026-12-09 the Renovate nudge workflow ticks the run box three times each weekday inside
-     the window (`homelab-docs/update-automation.md`, "Making Renovate run inside the window"). If it still
-     missed: Actions → Renovate nudge → check the day's runs succeeded (a failed run means the box was not
-     ticked). Then merge by hand when you can watch ntfy for an hour, or tick the run box in step 2 during
-     the window once the checks are green.
+     the checks. This is the expected case (`homelab-docs/update-automation.md`, "When Renovate misses the
+     window"): merge by hand when you can watch ntfy for an hour, or tick the run box in step 2 during the
+     window once the checks are green. A scheduled nudge was tried and dropped: GitHub starts scheduled
+     workflows in this repo 9 to 21 hours late.
 2. To make Renovate run now: tick "Check this box to trigger a request for Renovate to run again" at the
    bottom of the Dependency Dashboard (issue #238).
 

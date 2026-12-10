@@ -118,18 +118,25 @@ only on **weekdays between 10:00 and 18:00 Europe/Rome**. Renovate does the merg
 A PR whose check fails stays open, with the failure on it: nothing broken is merged. Renovate tries again
 on the next run, and the weekly issue lists it.
 
-### Making Renovate run inside the window
+### When Renovate misses the window
 
 The hosted Renovate app runs when Mend schedules it, not on our clock. In W48, W49 and W50 (2026) it had
-no usable run inside the window, so the green weekly bundle waited for a manual merge. GitHub auto-merge
-(`platformAutomerge: true`) is not the fix: it merges as soon as the checks pass, at any hour, because
-Renovate enables it when it creates the PR.
+no usable run inside the window, so the green weekly bundle waited for a manual merge. That is the normal
+case now: **a green bundle still open on Monday evening is merged by hand** ([cluster-maintenance.md
+§4.2](cluster-maintenance.md#42-the-weekly-bundle-merges-by-itself)). When Renovate does run inside the
+window, it merges the bundle by itself.
 
-Instead, [.github/workflows/renovate-nudge.yml](../.github/workflows/renovate-nudge.yml) ticks the "run
-again" box on the Dependency Dashboard (issue #238) on weekdays at 09:30, 12:30 and 15:00 UTC (10:30,
-13:30 and 16:00 Rome in winter, an hour later in summer). Renovate runs within a few minutes and merges
-whatever its rules allow at that moment. Three runs, because a run that has to rebase a PR restarts its
-checks: the next run finds them green. To run it by hand: Actions → Renovate nudge → Run workflow.
+Fixes we ruled out:
+- GitHub auto-merge (`platformAutomerge: true`): it merges as soon as the checks pass, at any hour,
+  because Renovate enables it when it creates the PR.
+- A scheduled workflow that ticks the dashboard "run again" box inside the window (tried 2026-12-09/10):
+  GitHub starts scheduled workflows in this repo 9 to 21 hours late, so the runs land outside the window.
+- An in-cluster CronJob doing the same on time: works, but needs a GitHub token in Vault to save a
+  two-minute merge a week.
+
+[.github/workflows/renovate-nudge.yml](../.github/workflows/renovate-nudge.yml) is kept as a manual
+button that makes Renovate run within a few minutes: Actions → Renovate nudge → Run workflow, or
+`gh workflow run renovate-nudge.yml -R marmila/picluster`.
 
 ### What stays manual, and why
 
