@@ -201,10 +201,12 @@
       prBodyNotes: ["Before merging: deploy this version by day and pass runbooks/components/s3-storage.md MINIO-001 step 7 (Longhorn backup target). If it fails, roll back and leave this PR open."],
     },
     {
-      description: "Tempo 3 needs the 3.x tempo-distributed chart; image and mixin pin stay on 2.x until then",
+      description: "Tempo stays on 2.x: image, mixin pin and tempo-distributed chart capped below 3",
       // The image (tempo/app/base/values.yaml) and the mixin pin (build/src/pin.env) are both
-      // grafana/tempo. Raise this cap together with the chart move to the 3.x line (upstream ADR 0014).
-      matchDepNames: ["grafana/tempo"],
+      // grafana/tempo. tempo-distributed chart 3.x/4.x installs Tempo 3 (Kafka-backed write path:
+      // 4.5.1 fails to render without ingest.kafka.address, PR #1023); chart 2.x still runs Tempo 2.10.
+      // Raise all of them together with the move to Tempo 3 (upstream ADR 0014).
+      matchDepNames: ["grafana/tempo", "tempo-distributed"],
       allowedVersions: "<3",
     },
     {
