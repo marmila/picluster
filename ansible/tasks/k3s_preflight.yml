@@ -1,7 +1,9 @@
 ---
 # Pre-flight before taking a k3s node out of service (drain, k3s stop, reboot).
 # Read-only, also runs in check mode. Fails unless:
-#   - every node is Ready and schedulable, and no Longhorn volume is degraded or faulted;
+#   - every node is Ready (waits up to k3s_maint_ready_wait_minutes, default 10) and
+#     none is cordoned; no Longhorn volume is faulted, and degraded ones finish their
+#     rebuild (waits with tasks/k3s_wait_longhorn.yml; the dry run only reports them);
 #   - capacity (k3s_maint_check_capacity, default true): the OTHER nodes, which take
 #     the drained pods, are not overloaded and have room for their images. Lessons:
 #     2026-11-14 node6 (a Pi) went NotReady under the pods drained from node-esp-1/2
@@ -9,12 +11,16 @@
 #     of the pods drained from node-esp-1 (k3s evicts at 95%).
 #
 # Input: k3s_maint_kubectl_host (a master that is not the node being worked on).
-# Tunables (-e): k3s_maint_max_cpu_percent (80), k3s_maint_max_mem_percent (90),
+# Tunables (-e): k3s_maint_ready_wait_minutes (10), k3s_maint_max_cpu_percent (80), k3s_maint_max_mem_percent (90),
 #   k3s_maint_load_wait_minutes (10: how long to wait for the load to drop),
 #   k3s_maint_max_disk_percent (85: root and image filesystem, as the kubelet sees them).
 # Used by update.yml (tasks/os_upgrade_node.yml) and move_rancher_to_storage.yml.
 
-- name: Pre-flight | Read node status
+# Waits up to k3s_maint_ready_wait_minutes for a node that is NotReady/Unknown: a
+# node just rebooted can flap for a minute (node2, 2026-12-11: "container runtime is
+# down" 2 min after boot), and an overloaded Pi recovers once its pods settle. A
+# cordoned node stops the wait at once: that needs a human.
+- name: Pre-flight | Read node status (waits while a node is not Ready)
   ansible.builtin.command:
     argv:
       - k3s
@@ -25,18 +31,28 @@
       - 'jsonpath={range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Ready")].status} {.spec.unschedulable}{"\n"}{end}'
   delegate_to: "{{ k3s_maint_kubectl_host }}"
   register: k3s_maint_nodes
+  until: >-
+    k3s_maint_nodes.rc == 0 and (
+      (k3s_maint_nodes.stdout_lines | reject('match', '^[^ ]+ True ?$') | list | length == 0)
+      or (k3s_maint_nodes.stdout_lines | select('match', '^[^ ]+ [^ ]* ?true$') | list | length > 0))
+  retries: "{{ (k3s_maint_ready_wait_minutes | default(10) | int) * 2 }}"
+  delay: 30
+  failed_when: false
   changed_when: false
   check_mode: false
 
 - name: Pre-flight | All nodes Ready and schedulable
   ansible.builtin.assert:
     that:
+      - k3s_maint_nodes.rc == 0
+      - k3s_maint_nodes.stdout_lines | length > 0
       - k3s_maint_nodes.stdout_lines | reject('match', '^[^ ]+ True ?$') | list | length == 0
     fail_msg: >-
-      Not starting {{ inventory_hostname }}: nodes not Ready or still cordoned:
-      {{ k3s_maint_nodes.stdout_lines | reject('match', '^[^ ]+ True ?$') | list }}.
+      Not starting {{ inventory_hostname }}: nodes not Ready (after {{ k3s_maint_ready_wait_minutes | default(10) }} min)
+      or cordoned: {{ k3s_maint_nodes.stdout_lines | reject('match', '^[^ ]+ True ?$') | list }}.
       Line format is "name ready unschedulable". A node left cordoned by an earlier
-      failed run must be checked and uncordoned by hand first.
+      failed run must be checked and uncordoned by hand first. A node still NotReady
+      is usually overloaded: node-os-maintenance.md, "A node goes NotReady after a drain".
     quiet: true
 
 - name: Pre-flight | Read Longhorn volume robustness
@@ -55,15 +71,35 @@
   changed_when: false
   check_mode: false
 
-- name: Pre-flight | No Longhorn volume degraded or faulted
+- name: Pre-flight | No Longhorn volume faulted
   ansible.builtin.assert:
     that:
-      - k3s_maint_volumes.stdout_lines | select('match', '.* (degraded|faulted)$') | list | length == 0
+      - k3s_maint_volumes.stdout_lines | select('match', '.* faulted$') | list | length == 0
     fail_msg: >-
-      Not starting {{ inventory_hostname }}: Longhorn volumes not healthy:
-      {{ k3s_maint_volumes.stdout_lines | select('match', '.* (degraded|faulted)$') | list }}.
-      Wait for the rebuild (or fix them, runbook LONGHORN-001) and run again.
+      Not starting {{ inventory_hostname }}: Longhorn volumes faulted:
+      {{ k3s_maint_volumes.stdout_lines | select('match', '.* faulted$') | list }}.
+      Fix them first (runbook LONGHORN-001) and run again.
     quiet: true
+
+# A degraded volume is a rebuild still running (often from the previous node):
+# wait for it with the same progress-following wait as after a reboot, instead of
+# stopping the run. The dry run only reports it.
+- name: Pre-flight | Wait for running Longhorn rebuilds
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/k3s_wait_longhorn.yml"
+  when:
+    - not ansible_check_mode
+    - k3s_maint_volumes.stdout_lines | select('match', '.* degraded$') | list | length > 0
+
+- name: Pre-flight | No Longhorn volume degraded (dry run)
+  ansible.builtin.assert:
+    that:
+      - k3s_maint_volumes.stdout_lines | select('match', '.* degraded$') | list | length == 0
+    fail_msg: >-
+      Not starting {{ inventory_hostname }}: Longhorn volumes degraded:
+      {{ k3s_maint_volumes.stdout_lines | select('match', '.* degraded$') | list }}.
+      A real run waits for the rebuild.
+    quiet: true
+  when: ansible_check_mode
 
 # --- Capacity of the other nodes ---------------------------------------------
 

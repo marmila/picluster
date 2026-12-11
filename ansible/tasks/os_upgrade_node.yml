@@ -9,6 +9,8 @@
 #   3. If /var/run/reboot-required exists: drain (k3s nodes), reboot, wait Ready,
 #      30 s etcd re-sync (masters), uncordon, wait for Longhorn
 #      (tasks/k3s_wait_longhorn.yml: follows rebuild progress, fails when it stalls).
+#      amd64 nodes only: rebalance, i.e. move Deployment pods off the Pi workers
+#      that took them during the drain (os_upgrade_rebalance, default true).
 #      Any failure in step 3 uncordons the node and stops the whole run.
 #      Prints how long the drain, the reboot and the Longhorn wait took.
 #
@@ -24,7 +26,9 @@
 # cluster to check: pre-flight, drain and Longhorn steps are skipped and a node
 # that needs it is simply rebooted.
 #
-# Tunables (-e): os_upgrade_drain_timeout (default 300s); the k3s_maint_* ones of
+# Tunables (-e): os_upgrade_drain_timeout (default 900s: ES stopping plus the Longhorn
+# detach took more than 300s on node-esp-2, 2026-12-11), os_upgrade_rebalance (true),
+# os_upgrade_rebalance_settle_seconds (45); the k3s_maint_* ones of
 # tasks/k3s_preflight.yml and tasks/k3s_wait_longhorn.yml (load and disk limits,
 # Longhorn stall minutes and maximum hours).
 
@@ -116,7 +120,7 @@
           - --ignore-daemonsets
           - --delete-emptydir-data
           - --grace-period=60
-          - "--timeout={{ os_upgrade_drain_timeout | default('300s') }}"
+          - "--timeout={{ os_upgrade_drain_timeout | default('900s') }}"
       delegate_to: "{{ k3s_maint_kubectl_host }}"
       register: os_upgrade_drain
       changed_when: true
@@ -164,6 +168,58 @@
     - name: Reboot | Wait for Longhorn
       ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/k3s_wait_longhorn.yml"
       when: os_upgrade_is_k3s
+
+    # Pods drained from an amd64 node land on the Pi workers and do not come back
+    # after the uncordon. Two drains (node-esp-1, node-esp-2) piled ~36 pods on node5
+    # on 2026-12-11: restart storm, node Unknown, run stopped. Once an amd64 node is
+    # back, move the Deployment pods off the Pi workers: cordon the Pis, evict
+    # (honours PDBs), let the replacements schedule elsewhere, uncordon the Pis.
+    # Only ReplicaSet-owned pods without a PVC: StatefulSets and volumes stay put.
+    - name: Rebalance | Move Deployment pods off the Pi workers
+      ansible.builtin.shell:
+        cmd: |
+          set -u
+          pis="{{ os_upgrade_pi_workers | map('quote') | join(' ') }}"
+          trap 'for n in $pis; do k3s kubectl uncordon "$n" >/dev/null || echo "WARN: uncordon $n failed"; done' EXIT
+          for n in $pis; do k3s kubectl cordon "$n" >/dev/null; done
+          moved=0; kept=0
+          for n in $pis; do
+            k3s kubectl get pods -A --field-selector "spec.nodeName=$n,status.phase=Running" -o json | python3 -c '
+          import json, sys
+          for p in json.load(sys.stdin)["items"]:
+              owners = [o.get("kind") for o in p["metadata"].get("ownerReferences", [])]
+              pvc = any("persistentVolumeClaim" in v for v in p["spec"].get("volumes", []))
+              if owners == ["ReplicaSet"] and not pvc:
+                  print(p["metadata"]["namespace"], p["metadata"]["name"])'
+          done > /tmp/os-upgrade-rebalance.txt
+          while read -r ns p; do
+            if printf '{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"%s"}}' "$p" "$ns" \
+                | k3s kubectl create --raw "/api/v1/namespaces/$ns/pods/$p/eviction" -f - >/dev/null 2>&1; then
+              moved=$((moved + 1))
+            else
+              kept=$((kept + 1)); echo "kept $ns/$p (PDB or gone)"
+            fi
+          done < /tmp/os-upgrade-rebalance.txt
+          rm -f /tmp/os-upgrade-rebalance.txt
+          # let the replacements get scheduled while the Pis are still cordoned
+          sleep {{ os_upgrade_rebalance_settle_seconds | default(45) | int }}
+          echo "moved $moved pods off $pis, kept $kept"
+        executable: /bin/bash
+      delegate_to: "{{ k3s_maint_kubectl_host }}"
+      register: os_upgrade_rebalance_out
+      changed_when: true
+      failed_when: false
+      vars:
+        os_upgrade_pi_workers: "{{ groups['raspberrypi'] | intersect(groups['k3s_worker']) }}"
+      when:
+        - os_upgrade_is_k3s
+        - inventory_hostname in groups['x86']
+        - os_upgrade_rebalance | default(true) | bool
+
+    - name: Rebalance | Result
+      ansible.builtin.debug:
+        msg: "{{ os_upgrade_rebalance_out.stdout_lines | default([]) + os_upgrade_rebalance_out.stderr_lines | default([]) }}"
+      when: os_upgrade_rebalance_out is not skipped
 
     - name: Reboot | How long it took
       ansible.builtin.debug:

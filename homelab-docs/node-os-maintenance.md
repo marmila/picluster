@@ -112,7 +112,10 @@ each node:
 
 1. **Pre-flight** ([ansible/tasks/k3s_preflight.yml](../ansible/tasks/k3s_preflight.yml), shared with
    `make move-rancher-to-storage`). Otherwise the run stops before touching the node:
-   1. every node is `Ready` and schedulable (none cordoned), and no Longhorn volume is `degraded` or `faulted`;
+   1. every node is `Ready` and none is cordoned. A node that is `NotReady`/`Unknown` gets up to 10 minutes
+      to come back (`k3s_maint_ready_wait_minutes`, since 2026-12-11); a cordoned node stops the run at once.
+      No Longhorn volume is `faulted`; `degraded` volumes (a rebuild still running) are waited for with the
+      same progress-following wait as step 3.6 (since 2026-12-11; the dry run only reports them);
    2. k3s nodes only, the **capacity of the other nodes**, which take the drained pods (since 2026-11-15):
       - CPU below 80% and memory below 90% (`kubectl top nodes`). If a node is busier, the run **waits** up to
         10 minutes for it to calm down, then stops. A node that is still busy from the previous reboot (rebuilds,
@@ -124,7 +127,8 @@ each node:
         whose stats cannot be read shows `?` and does not stop the run.
 2. **Upgrade:** `apt-get dist-upgrade`.
 3. **Only if `/var/run/reboot-required` exists:**
-   1. drain the node (`--ignore-daemonsets --delete-emptydir-data`, 60 s grace, 300 s timeout),
+   1. drain the node (`--ignore-daemonsets --delete-emptydir-data`, 60 s grace, 900 s timeout since
+      2026-12-11; 300 s was too short for Elasticsearch to stop and Longhorn to detach its volume),
    2. reboot and wait for SSH,
    3. wait until the node is `Ready` (up to 5 minutes),
    4. masters only: wait 30 s more for etcd to re-sync,
@@ -135,7 +139,12 @@ each node:
       snapshots, so the time varies a lot. The wait **follows progress** instead of a fixed time: it fails only
       when nothing has changed for 30 minutes (same volumes degraded, no rebuild or purge progress, no replica
       state change), or after 4 hours in any case. It prints each change of the degraded count.
-   7. print how long it took, for example
+   7. amd64 nodes only (node-esp-1/2), **rebalance** (since 2026-12-11): the pods drained from it went to the
+      Pi workers and would stay there. The Pi workers are cordoned for a moment, their Deployment pods without
+      a PVC are evicted (PDBs are honoured; StatefulSets and pods with volumes stay), the replacements land on
+      the amd64 nodes, and the Pis are uncordoned. Prints how many pods moved. Off with
+      `-e os_upgrade_rebalance=false`.
+   8. print how long it took, for example
       `node5: drain 0:01:12.4, reboot 95 s, Longhorn: 14:52 Longhorn healthy after 23 min`.
 
 kubectl runs as `k3s kubectl` on another master (never on the node being rebooted). node1 is not a k3s node:
@@ -158,8 +167,11 @@ Run through the runner wrapper to pass options:
 ./ansible-runner/ansible-runner.sh ansible-playbook update.yml --limit node5
 ./ansible-runner/ansible-runner.sh ansible-playbook update.yml --limit k3s_worker
 
-# Longer drain timeout; Longhorn wait: stop after 60 min without progress, at most 6 h
-./ansible-runner/ansible-runner.sh ansible-playbook update.yml -e os_upgrade_drain_timeout=600s   -e k3s_maint_longhorn_stall_minutes=60 -e k3s_maint_longhorn_max_hours=6
+# Longer drain timeout (default 900s); Longhorn wait: stop after 60 min without progress, at most 6 h
+./ansible-runner/ansible-runner.sh ansible-playbook update.yml -e os_upgrade_drain_timeout=1200s   -e k3s_maint_longhorn_stall_minutes=60 -e k3s_maint_longhorn_max_hours=6
+
+# Wait longer for a NotReady node in the pre-flight (default 10 min); no rebalance after the amd64 nodes
+./ansible-runner/ansible-runner.sh ansible-playbook update.yml -e k3s_maint_ready_wait_minutes=20 -e os_upgrade_rebalance=false
 
 # Capacity limits of the pre-flight (defaults: cpu 80, memory 90, disk 85, wait 10 min while busy)
 ./ansible-runner/ansible-runner.sh ansible-playbook update.yml -e k3s_maint_max_mem_percent=95   -e k3s_maint_max_disk_percent=90 -e k3s_maint_load_wait_minutes=20
@@ -202,6 +214,30 @@ What to take from it:
   CPU, memory and disk of the other nodes (section 3.2).
 - Rebuilds after a reboot are short when volumes carry no old snapshots (see `LONGHORN-003`); the long wait was
   the Prometheus volume rebuilding while its pod was crash-looping on node6.
+
+### 3.6 Full run of 2026-12-11
+
+All 8 nodes upgraded and rebooted, but the run stopped four times:
+
+1. **node-esp-2: drain timed out (300 s).** `instance-manager-…` could not be evicted: its PDB stays while the
+   instance manager runs a volume engine on the node. Elasticsearch (`efk-es-default-0`) was evicted late; its
+   shutdown plus the Longhorn detach of its volume took longer than the timeout. The rescue uncordoned the node,
+   so ES came straight back there. `postgres-keycloak-2` was blocked by the CNPG PDB for about 4 minutes but
+   went through. Re-run with `os_upgrade_drain_timeout=900s` passed.
+2. **Before node3: node2 `NotReady`.** node2 had just rebooted; 2 minutes after boot the kubelet reported
+   `container runtime is down` once, exactly when the pre-flight looked. Ready again a minute later.
+3. **Before node1: node5 `Unknown`.** About 36 workload pods were on node5, most of them drained there from
+   node-esp-1 and node-esp-2 (loki, tempo, flux controllers, envoy, keycloak, metrics-server, …), several in
+   CrashLoopBackOff. Fixed by hand: cordon node5, delete its ReplicaSet pods (they restarted on the amd64
+   nodes), wait for Ready, uncordon. No reboot needed.
+4. Three volumes rebuilding after that: waited, then node1 went through. Vault unsealed after the reboot.
+
+Changes from it (same day): drain timeout 900 s, the pre-flight waits up to 10 minutes for `Ready` and waits
+for running rebuilds instead of stopping, and the rebalance step after each amd64 node (section 3.2, step 3.7).
+
+Side note: after the node5 reinstall (2026-11-28) node2 still had node5's old SSH host key, so `ssh node5`
+from node2 warns `REMOTE HOST IDENTIFICATION HAS CHANGED`. Expected; remove it with `ssh-keygen -R node5` on
+node2 and check the new fingerprint once.
 
 ## 4. Manual safe reboot
 
@@ -252,8 +288,9 @@ Read the last failed task:
 
 | Failed at | Meaning | Do |
 | --- | --- | --- |
-| `Pre-flight \| All nodes Ready and schedulable` | A node is NotReady or cordoned (the message lists it) | Fix or uncordon it, run again. A node `Unknown` right after another node's drain is usually overloaded: see "A node goes NotReady after a drain" |
-| `Pre-flight \| No Longhorn volume degraded or faulted` | A rebuild is still running, or a volume is faulted | Wait, or `LONGHORN-001` |
+| `Pre-flight \| All nodes Ready and schedulable` | A node is cordoned, or still NotReady after 10 minutes (the message lists it) | Fix or uncordon it, run again. A node `Unknown` right after another node's drain is usually overloaded: see "A node goes NotReady after a drain" |
+| `Pre-flight \| No Longhorn volume faulted` | A volume is faulted | `LONGHORN-001` |
+| `Longhorn \| Stop when the rebuild did not finish` (in the pre-flight) | A rebuild from an earlier node stalled | See "Volume stuck in degraded" |
 | `Pre-flight \| Other nodes not overloaded` | Another node stayed above 80% CPU or 90% memory for 10 minutes (the message lists it) | See "A node goes NotReady after a drain" for what runs there; run again when it is calm |
 | `Pre-flight \| Other nodes have disk room for the drained pods' images` | Another node's root or image disk is above 85% | Free space there first (`CLUSTER-012`), then run again |
 | `Reboot \| Drain the node` | Eviction blocked: a PodDisruptionBudget, or Longhorn protecting the last healthy replica | See "Drain blocked" below. The node was uncordoned |
