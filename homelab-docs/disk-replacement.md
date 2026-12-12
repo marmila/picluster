@@ -409,6 +409,7 @@ back and every volume is `healthy`, and early enough not to run overnight (condi
 ### 3.1 Every swap at a glance
 
 Phase 1 task list with every command in order: [disk-swap-plan.md](disk-swap-plan.md).
+Phase 2 (node-esp-1, node1, node3, node2): [disk-swap-plan-phase2.md](disk-swap-plan-phase2.md).
 
 The same 7 stages for every node; the procedure (A–D) only changes what happens in the middle. Commands are in
 sections 4–8.
@@ -852,7 +853,7 @@ sudo systemctl list-units --type=service | grep -iE "vault|rustfs|bind|named|hap
 lsusb | grep -vi hub
 ```
 
-### D2. Clone (Linux machine with two USB 3 ports, e.g. the pimaster host)
+### D2. Clone (the pimaster VM with USB passthrough; full steps in [disk-swap-plan-phase2.md](disk-swap-plan-phase2.md) 3)
 
 1. On node1: `sudo poweroff`. Take out the old SSD (in its adapter).
 2. Connect the **old** SSD and the **new** SSD (in a second adapter) to the Linux machine:
@@ -860,7 +861,7 @@ lsusb | grep -vi hub
    lsblk -o NAME,SIZE,TRAN,MODEL,MOUNTPOINT          # identify OLD (223.6G) and NEW (931.5G for 1 TB) by size
    OLD=/dev/sdX; NEW=/dev/sdY                       # check twice: NEW is overwritten
    sudo dd if=$OLD of=$NEW bs=16M status=progress conv=fsync
-   sudo sgdisk -e $NEW 2>/dev/null || true          # GPT: move the backup header to the end of the bigger disk
+   sudo fdisk -l $NEW | grep -i disklabel          # only if gpt: sudo sgdisk -e $NEW (never on dos: it converts)
    sudo partprobe $NEW; lsblk $NEW
    sudo growpart $NEW 2                             # grow the root partition (partition 2) to the whole disk
    sudo e2fsck -f ${NEW}2
