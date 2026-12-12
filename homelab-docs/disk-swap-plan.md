@@ -715,12 +715,16 @@ Every attached volume `healthy`; the only `detached` one is `freqtrade-backtest-
 suspended); every Longhorn node `SCHEDULABLE True`; no node `SchedulingDisabled` in `kubectl get nodes`. A
 Keycloak Postgres or Loki write volume at 3 means its PVC was recreated: reapply disk-replacement 2.4 (check the
 current Keycloak PVC names first, CNPG may have renamed them). Elasticsearch or Prometheus with a copy on a Pi: 0.4.
-- [ ] **Two weeks after each swap:** write amplification. Crucial drives only (attributes 247/248); expected 3 or
-lower with TRIM. node2:
+- [x] **Two weeks after each swap:** write amplification. Crucial drives only (attributes 247/248, MX500 and
+BX500 both report them); expected 3 or lower with TRIM. Done 12 Dec, 7 days: node4 1.4, node5 1.6, node6 1.5-1.6
+(new BX500s); the other disks 1.4-2.4. All BX500s: average erase count 3, 0 program/erase/write failures, 0
+reallocated, attribute 202 raw 0 (on Crucial that is % of life **used**, despite smartctl's name
+`Percent_Lifetime_Remain`). node2 (`ignoring (id, name)` is needed: the two series differ in those labels, and
+without it the division matches nothing and returns an empty result):
 
 ```bash
 P="/api/v1/namespaces/kube-prom-stack/services/kube-prometheus-stack-prometheus:http-web/proxy/api/v1/query?query="
-Q='1 + increase(smartmon_attr_raw_value{id="248"}[7d]) / increase(smartmon_attr_raw_value{id="247"}[7d])'
+Q='1 + increase(smartmon_attr_raw_value{id="248"}[7d]) / ignoring (id, name) increase(smartmon_attr_raw_value{id="247"}[7d])'
 kubectl get --raw "${P}$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$Q")" | jq -r '.data.result[] | "\(.metric.instance)\t\(.value[1] | tonumber | . * 10 | round / 10)"' | sort
 ```
 
@@ -846,5 +850,5 @@ You want: a cowrie count above 0, attack events in the backend log, `200`, attac
 - [x] Progress table (disk-replacement.md 10) and ops-checklist: phase 1 closed 30 Nov, threatmap re-enabled 28 Nov.
 - [x] Old disks: keep the four drives labelled "old" for a week after the last swap, then wipe them. Wiped Sat 5 Dec
   (diskpart `clean all`).
-- [ ] Not part of phase 1, still open: write amplification two weeks after each swap (section 6, ~12 Dec).
+- [x] Not part of phase 1: write amplification two weeks after each swap (section 6): done 12 Dec, all disks 1.4-2.4.
   Postmortem 2026-11-24 action 1 (backup target alert) done 5 Dec.

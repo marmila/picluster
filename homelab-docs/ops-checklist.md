@@ -453,9 +453,11 @@ Every command, in order: [disk-swap-plan.md](disk-swap-plan.md).
   the rest 3, every Longhorn node schedulable. These are the same counts as before the swaps; nothing goes up with
   the new disks (reasons in disk-replacement section 9). Keycloak/Loki write at 3 = recreated PVC, reapply
   disk-replacement 2.4.
-- [ ] **2 weeks after each swap:** write amplification of the new drive over 7 days, expected ≤ 3 with TRIM
+- [x] **2 weeks after each swap:** write amplification of the new drive over 7 days, expected ≤ 3 with TRIM
   (Crucial attributes; other brands differ, node2):
-  `smartmon_attr_raw_value{id="248"}` and `{id="247"}`: `1 + increase(248[7d]) / increase(247[7d])` per node.
+  `1 + increase(smartmon_attr_raw_value{id="248"}[7d]) / ignoring (id, name) increase(smartmon_attr_raw_value{id="247"}[7d])`
+  (without `ignoring` the result is empty: the series differ in `id`/`name`). Full command: disk-swap-plan.md 6.
+  Done 12 Dec: node4 1.4, node5 1.6, node6 1.5-1.6, the other disks 1.4-2.4.
 - [ ] **Before adding write-heavy apps:** make postmortem action 2 permanent (Longhorn disk tag `fast` on the
   mini PCs for Elasticsearch/Prometheus), the condition for the sizing in disk-replacement.md 2.1.3.
 - [x] After the **last** of the 4 swaps (not before), expire the `DiskWornOut` silence (disk-replacement.md §9). Done 28 Nov.
