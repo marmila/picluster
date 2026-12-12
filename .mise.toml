@@ -3,13 +3,13 @@
 kubectl = "1.37.3"
 flux2 = "2.10.1"
 velero = "1.18.4"
-istioctl = "1.31.3"
+istioctl = "1.32.1"
 helm = "4.3.2"
-opentofu = "1.13.9"
+opentofu = "1.13.11"
 
 # Herramienta via GitHub Releases
 # No Windows build upstream (linux/darwin only): skipped on the Windows laptop.
 "github:longhorn/cli" = { version = "1.13.0", os = ["linux", "macos"] }
 
 # Versión más reciente estable
-cilium-cli = "0.20.2"
+cilium-cli = "0.20.3"
