@@ -79,20 +79,30 @@ apt-get update -qq
 apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 systemctl enable --now docker.service containerd.service
 
-echo "== Route to the cluster network via the gateway Pi"
+echo "== Route to the cluster network via the VirtualBox NAT (follows the laptop's routes)"
+# 10.0.0.0/24 goes out eth0 (VirtualBox NAT, gateway 10.0.2.2). NAT traffic leaves through the Windows
+# network stack, so it follows the laptop's routes: the home LAN at home, the WireGuard tunnel away from home.
+# The old route (eth2, bridged, via 192.168.1.21) only worked on the home Wi-Fi: away, eth2 is on a foreign
+# LAN (or keeps a stale 192.168.1.x lease) and bypasses WireGuard. on-link: the route is installed before
+# DHCP has given eth0 its address. eth2 optional: no DHCP lease (away, no Wi-Fi) must not hold up boot
+# (systemd-networkd-wait-online waits 2 min for non-optional links). See homelab-docs/pimaster-vm.md.
 cat > /etc/netplan/60-static-route.yaml <<'EOF'
 network:
   version: 2
   ethernets:
-    eth2:
+    eth0:
       dhcp4: true
       routes:
         - to: 10.0.0.0/24
-          via: 192.168.1.21
+          via: 10.0.2.2
+          on-link: true
+    eth2:
+      dhcp4: true
+      optional: true
 EOF
 chmod 600 /etc/netplan/*.yaml
 netplan apply 2>&1 | grep -v 'Open vSwitch' || true
-# netplan apply restarts the links: wait for DHCP on eth2 and for DNS before going on
+# netplan apply restarts the links: wait for DHCP on eth0 and for DNS before going on
 for i in $(seq 1 30); do
   if ip route | grep -q '^10.0.0.0/24' && resolvectl query github.com >/dev/null 2>&1; then
     break

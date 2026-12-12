@@ -62,7 +62,9 @@ Vagrant.configure("2") do |config|
       # Adapter 2: host-only, fixed IP reachable from Windows
       node.vm.network "private_network", ip: m[:ip], adapter: 2
 
-      # Adapter 3: bridged to the home LAN (DHCP); route to 10.0.0.0/24 set by base.sh
+      # Adapter 1 (NAT) also carries 10.0.0.0/24 (route set by base.sh), so the cluster is reachable
+      # at home and over the laptop's WireGuard tunnel away from home.
+      # Adapter 3: bridged to the home LAN (DHCP, optional: not used for the cluster route)
       node.vm.network "public_network", bridge: BRIDGE, adapter: 3
 
       node.vm.provider "virtualbox" do |vb|

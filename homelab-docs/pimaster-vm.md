@@ -29,10 +29,11 @@ The same Vagrantfile defines two machines:
 - [7. Resize, and the dev cluster](#7-resize-and-the-dev-cluster)
 - [8. Troubleshooting](#8-troubleshooting)
 - [9. Changes from the original Vagrantfile](#9-changes-from-the-original-vagrantfile)
+- [10. Remote use over WireGuard](#10-remote-use-over-wireguard)
 
 ## 1. Current VM
 
-State as of 2026-11-21.
+State as of 2026-11-21 (network updated 2026-12-12, [section 10](#10-remote-use-over-wireguard)).
 
 | Item | Value |
 | --- | --- |
@@ -41,9 +42,10 @@ State as of 2026-11-21.
 | Box | `generic/ubuntu2204` |
 | Disk | `D:\VirtualBox VMs\pimaster\generic-ubuntu2204-virtualbox-x64-disk001.vdi`, root LV 62 GB |
 | Resources | 1 GB RAM, 1 vCPU |
-| eth0 (NAT) | 10.0.2.15, `vagrant ssh` on 127.0.0.1:2222 |
-| eth1 (host-only) | 192.168.56.10 (Windows side 192.168.56.1) |
-| eth2 (bridged, Wi-Fi) | DHCP on the home LAN (192.168.1.x), route `10.0.0.0/24 via 192.168.1.21` |
+| eth0 (NAT) | 10.0.2.15, `vagrant ssh` on 127.0.0.1:2222, default route, and route `10.0.0.0/24 via 10.0.2.2 onlink` |
+| eth1 (host-only) | 192.168.56.10 (Windows side 192.168.56.1): use this address in PuTTY, it works on any network |
+| eth2 (bridged, Wi-Fi) | DHCP on the home LAN (192.168.1.x), `optional` (not used for the cluster) |
+| Netplan | All three adapters in `/etc/netplan/50-vagrant.yaml` (original VM: there is no `60-static-route.yaml`). Backups: `~/50-vagrant.yaml.bak` (old eth2 route), `~/50-vagrant.yaml.bak2` (before eth2 `optional`) |
 | User | `marmila`, uid 1001 / gid 1002 (the runner image is built with these IDs) |
 
 ## 2. What the Vagrantfile builds
@@ -57,7 +59,8 @@ State as of 2026-11-21.
 4. Creates the `docker` group, then user `marmila` (in that order, so the IDs are 1001/1002), with
    passwordless sudo and the `marmila@pimaster` public key in `authorized_keys`.
 5. Installs Docker CE with the compose and buildx plugins.
-6. Writes netplan `60-static-route.yaml`: `10.0.0.0/24 via 192.168.1.21` on eth2.
+6. Writes netplan `60-static-route.yaml`: `10.0.0.0/24 via 10.0.2.2` (`on-link`) on eth0, the NAT adapter,
+   and marks eth2 `optional`. Why: [section 10](#10-remote-use-over-wireguard).
 7. Clones `https://github.com/marmila/picluster` into `~/picluster` and creates the runner's local folders.
 
 It does **not** start the ansible-runner. `make ansible-runner-setup` generates a new `~/.ssh/id_rsa` when none
@@ -244,7 +247,9 @@ Only if pidev can't run (not enough RAM for a third VM), dev can run on pimaster
 | `WARNING: marmila is uid=... gid=...` | IDs differ from 1001/1002 (box changed). Set `USER_UID` / `USER_GID` in `ansible-runner/docker-compose.yaml` to `id -u` / `id -g` |
 | Root disk still small | `sudo pvs; sudo lvs; lsblk` and rerun `vagrant provision --provision-with base` |
 | `apt` fails with `Temporary failure resolving ...` during provisioning, or `resolvectl query` says `DNSSEC validation failed: missing-key` | The box ships `DNSSEC=yes`. `base.sh` turns it off as its first step; check `/etc/systemd/resolved.conf.d/90-dnssec-off.conf` and `resolvectl status`, then `vagrant provision <machine>` |
-| Nodes unreachable | `ip route` must show `10.0.0.0/24 via 192.168.1.21 dev eth2`, and eth2 must have a 192.168.1.x address |
+| Nodes unreachable | `ip route get 10.0.0.12` must show `via 10.0.2.2 dev eth0`. Then check Windows itself: `Test-NetConnection 10.0.0.12 -Port 22` (away: WireGuard connected, Mullvad off). [Section 10](#10-remote-use-over-wireguard) |
+| Boot stops 2 min on `A start job is running for Wait for Network to be Configured` | A non-optional link has no DHCP lease (`networkctl list`: `configuring`). eth2 must have `optional: true` in netplan |
+| PuTTY or `ssh` to pimaster fails away from home | The session uses the bridged 192.168.1.x address: use 192.168.56.10. Windows `ssh` has no key for `marmila` (password login fails): use PuTTY with the usual `.ppk`, or `vagrant ssh pimaster` |
 | `ansible ... -m ping` fails with `Permission denied (publickey)` | `~/.ssh/id_rsa` not restored, or the runner generated a new key: restore it, then `docker restart ansible-runner` |
 | `ssh` from Windows: `REMOTE HOST IDENTIFICATION HAS CHANGED` | New VM, new host key: `ssh-keygen -R 192.168.56.10` |
 
@@ -262,3 +267,91 @@ Only if pidev can't run (not enough RAM for a third VM), dev can run on pimaster
 | No repo, no runner folders | Repo cloned, folders created | Ready for the restore |
 | Inline script | `provision/base.sh` + `dev-tools.sh` (pidev only) | Readable, re-runnable, LF line endings enforced by `.gitattributes` |
 | Netplan file 644 | 600 | Avoids netplan's permission warning |
+| Cluster route on eth2 via 192.168.1.21 | On eth0 (NAT) via 10.0.2.2, eth2 `optional` | Works away from home over WireGuard: [section 10](#10-remote-use-over-wireguard) |
+
+## 10. Remote use over WireGuard
+
+Since 2026-12-12 the runner reaches the nodes from any network, not only from the home Wi-Fi.
+
+### How it works
+
+Cluster traffic (`10.0.0.0/24`) leaves the VM through **eth0, the VirtualBox NAT adapter** (gateway
+10.0.2.2). VirtualBox sends NAT traffic through the Windows network stack, so it follows the laptop's own routes:
+
+| Where | Laptop | Path to 10.0.0.x |
+| --- | --- | --- |
+| Home | Home Wi-Fi, WireGuard off | Windows already reaches 10.0.0.0/24 on the home LAN |
+| Away | Any network, WireGuard tunnel `picluster` connected | Windows routes 10.0.0.0/24 into the tunnel |
+
+There is nothing to switch between home and away: one route, always on.
+
+The old route (`10.0.0.0/24 via 192.168.1.21` on eth2, the bridged Wi-Fi adapter) failed away from home: a
+bridged adapter bypasses the Windows routing table (so WireGuard), and away eth2 is either on a foreign LAN
+or keeps a stale 192.168.1.x lease, so the dead route even stays installed. That also rules out "eth2 route
+first, NAT as fallback".
+
+Netplan details:
+
+- `on-link: true` on the eth0 route: without it the route cannot be installed until DHCP has given eth0 its
+  address, and networkd does not retry it.
+- `optional: true` on eth2: away, eth2 often gets no DHCP lease, and `systemd-networkd-wait-online` would hold
+  up boot for 2 minutes waiting for it.
+
+### Working away from home
+
+1. **Laptop:** connect to any network (hotel, phone hotspot), then connect the home WireGuard tunnel.
+   **Don't run Mullvad at the same time**: its firewall blocks traffic outside its own tunnel. And Mullvad on the
+   home Wi-Fi does not simulate being away (the VM is still on the home LAN).
+2. **Laptop:** start pimaster from VirtualBox as usual and open PuTTY to **192.168.56.10** (host-only, exists
+   only inside the laptop, so it works on any network). A session to the 192.168.1.x address fails away from home.
+3. **pimaster:** use `make` and the runner as at home.
+
+Quick check (laptop PowerShell, then pimaster):
+
+```powershell
+Test-NetConnection 10.0.0.12 -Port 22 | Select-Object RemoteAddress,TcpTestSucceeded   # must be True
+```
+
+```bash
+ip route get 10.0.0.12                    # via 10.0.2.2 dev eth0
+cd ~/picluster && ./ansible-runner/ansible-runner.sh ansible picluster -m ping -o 2>&1 | grep -c SUCCESS   # 8
+```
+
+If Windows itself fails the `Test-NetConnection`, the problem is WireGuard on the laptop, not pimaster.
+
+### Applying it to an existing VM by hand
+
+A VM built from this Vagrantfile gets it from `base.sh` (`60-static-route.yaml`). The original VM (still the
+live one on 2026-12-12) keeps all adapters in `/etc/netplan/50-vagrant.yaml`; it was changed to:
+
+```yaml
+---
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    eth1:
+      addresses:
+      - 192.168.56.10/24
+    eth2:
+      optional: true
+      dhcp4: true
+    eth0:
+      routes:
+      - to: 10.0.0.0/24
+        via: 10.0.2.2
+        on-link: true
+```
+
+Then `sudo chmod 600 /etc/netplan/*.yaml && sudo netplan apply`. Put the route in **one** file only: a second
+file defining the same route on another adapter conflicts. Rollback: `sudo cp ~/50-vagrant.yaml.bak
+/etc/netplan/50-vagrant.yaml && sudo netplan apply`.
+
+### Tested (2026-12-12)
+
+| Test | Result |
+| --- | --- |
+| Phone 5G hotspot + WireGuard, old route | `No route to host` |
+| Phone 5G hotspot + WireGuard, NAT route | SSH to node2, Ansible ping 8/8, `kubectl get nodes` |
+| Home Wi-Fi, WireGuard off, NAT route | Same, all OK |
+| Reboot | Route kept; `systemd-networkd-wait-online` 14 s (was 2 min before eth2 `optional`) |
