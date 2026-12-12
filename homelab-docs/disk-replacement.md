@@ -98,12 +98,14 @@ Only drives **with DRAM cache and TLC flash** (2.1.2).
 | node-esp-2 | Longhorn worker (x86) | MX500 500 GB, 109%, 1,754 errors | **960 GB enterprise** | **done 28 Nov** (870 EVO 1 TB) | worn out, media errors; ~230 GB/day (2.1.3) |
 | node-esp-1 | Longhorn worker (x86) | BX500 480 GB, 34% (28 Nov: 34%) | **1 TB** (870 EVO, as node-esp-2, or used enterprise 960 GB) | **next**, when `DiskWornOut` fires or early 2027 | heaviest writer left: ES/Prometheus copies, ~235 GB/day (2.1.3), on a DRAM-less BX500 |
 | node1 | Vault, RustFS, DNS (Pi) | BX500 240 GB, 37% (28 Nov: 37%) | **1 TB** | **after node-esp-1**, or sooner if RustFS space runs out | wear is fine; the reason is RustFS space (root disk 86% in November) and no second copy of Vault/RustFS/DNS. Needs its own plan (external services, not a cluster node) |
-| node3 | master, etcd (Pi) | BX500 240 GB, 47% (28 Nov: 48%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | most worn of the old disks; measure the rate monthly |
-| node2 | master, etcd (Pi) | BX500 240 GB, 35% (28 Nov: 35%) | **1 TB** (500 GB minimum) | later (2.3 step 3) | same |
+| node3 | master, etcd (Pi) | BX500 240 GB, 47% (28 Nov: 48%) | **1 TB** | later (2.3 step 3) | most worn of the old disks; measure the rate monthly |
+| node2 | master, etcd (Pi) | BX500 240 GB, 35% (28 Nov: 35%) | **1 TB** | later (2.3 step 3) | same |
 
 Phase 1 (the 4 worn disks) done 28 Nov, closed 30 Nov (first weekly TRIM clean on every Pi, final replica
 check as planned: disk-swap-plan 6 and 8). Nothing else needs buying before 2027 on the 28 Nov numbers; the
 `DiskWornOut` alert (silence expired) says when a disk gets close.
+
+**Decided 2026-12-12:** every remaining node (node-esp-1, node1, node3, node2) gets a 1 TB disk, no 500 GB.
 
 Different sizes are fine: masters hold etcd, not Longhorn data, and Longhorn places replicas by free space.
 On 2026-11-23 Longhorn used only 39 GB on node5 and node6 (130–141 GB on the mini PCs): the sizes come from
