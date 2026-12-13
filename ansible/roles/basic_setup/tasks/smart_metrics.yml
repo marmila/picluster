@@ -25,12 +25,29 @@
 # separate unit files (not a symlink), and smartd.service is the one enabled.
 # Masking only smartmontools left smartd starting, and failing on node1, at every
 # boot (2026-12-11), so mask both.
+# Where smartmontools was once enabled, /etc/systemd/system/smartd.service is its
+# alias symlink to smartmontools.service, and mask refuses it with "File exists"
+# (node4, node5, node-esp-2), so remove that symlink first.
+- name: Check for a smartd alias symlink
+  ansible.builtin.stat:
+    path: /etc/systemd/system/smartd.service
+  register: smartd_alias
+
+- name: Remove the smartd alias symlink
+  ansible.builtin.file:
+    path: /etc/systemd/system/smartd.service
+    state: absent
+  when:
+    - smartd_alias.stat.islnk | default(false)
+    - smartd_alias.stat.lnk_source != '/dev/null'
+
 - name: Disable and mask smartd
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: false
     masked: true
     state: stopped
+    daemon_reload: true  # picks up a removed alias symlink before masking
   loop:
     - smartd.service
     - smartmontools.service
