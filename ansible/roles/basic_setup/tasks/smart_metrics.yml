@@ -21,23 +21,36 @@
 # Prometheus does the monitoring. Masked, not only disabled: apt starts it on
 # install/upgrade, and on node1 (USB disk) it finds no device, exits 17 and stays
 # "failed", which fires NodeSystemdServiceFailed (2026-11-22).
+# Ubuntu's smartmontools 7.4 ships smartd.service and smartmontools.service as two
+# separate unit files (not a symlink), and smartd.service is the one enabled.
+# Masking only smartmontools left smartd starting, and failing on node1, at every
+# boot (2026-12-11), so mask both.
 - name: Disable and mask smartd
   ansible.builtin.systemd_service:
-    name: smartmontools
+    name: "{{ item }}"
     enabled: false
     masked: true
     state: stopped
+  loop:
+    - smartd.service
+    - smartmontools.service
 
 - name: Check whether smartd is in failed state
-  ansible.builtin.command: systemctl is-failed --quiet smartmontools.service
+  ansible.builtin.command: systemctl is-failed --quiet {{ item }}
+  loop:
+    - smartd.service
+    - smartmontools.service
   register: smartd_failed
   changed_when: false
   failed_when: false
   check_mode: false  # read-only; its rc is needed in --check runs too
 
 - name: Clear smartd failed state
-  ansible.builtin.command: systemctl reset-failed smartmontools.service
-  when: smartd_failed.rc == 0
+  ansible.builtin.command: systemctl reset-failed {{ item.item }}
+  loop: "{{ smartd_failed.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc == 0
   changed_when: true
 
 - name: Create node-exporter textfile directory
