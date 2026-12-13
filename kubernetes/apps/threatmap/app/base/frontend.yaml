@@ -23,9 +23,9 @@ spec:
                 - amd64
       containers:
         - name: frontend
-          # Pinned to the CI-published sha- tag (threatmap repo, commit 3bbeab2); keep in sync with the backend tag
+          # Pinned to the CI-published sha- tag (threatmap repo, commit 71e1c68); keep in sync with the backend tag
           # Image is nginx-unprivileged: runs as uid 101 and listens on 8080
-          image: ghcr.io/marmila/threatmap-frontend:sha-3bbeab228d577cee4c9a5fc37454b10ef773a261
+          image: ghcr.io/marmila/threatmap-frontend:sha-71e1c68b1e53e2fea1cab44f2eb7bede06e4ae5b
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
