@@ -5,7 +5,7 @@ FROM alpine/helm:4.3.2 AS helm
 FROM alpine:3.25 AS tofu
 COPY --from=ghcr.io/opentofu/opentofu:1.13.11 /usr/local/bin/tofu /usr/local/bin/tofu
 
-FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 
 FROM python:3.15-slim
