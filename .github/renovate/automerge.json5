@@ -54,6 +54,8 @@
       // not the velero Helm chart, which deploys Velero in the cluster (weekly bundle)
       matchDatasources: ["!helm"],
       matchUpdateTypes: ["minor", "patch", "digest"],
+      // own PR any day (not the bundle's Monday window); merges in the global weekday window
+      schedule: ["at any time"],
       automerge: true,
       automergeType: "pr",
     },
@@ -66,12 +68,17 @@
 
     // Critical components: automerged one per weekday, only releases at least
     // 7 days old. A failed Helm upgrade is rolled back by Flux (upgrade.remediation).
+    // schedule "at any time" on these and on the manual rules below: they would otherwise
+    // inherit the bundle's PR-creation window (Monday 0-9). A release that reached its 7 days
+    // after Monday morning then got no PR all week (W51: no Vault/CNPG/Istio PR). The PR can now
+    // open any day; automergeSchedule still limits the merge to its own weekday window.
     {
       description: "Vault: automerge on Tuesday",
       matchDepNames: ["vault", "hashicorp/vault"],
       matchUpdateTypes: ["minor", "patch", "digest"],
       minimumReleaseAge: "7 days",
       minimumReleaseAgeBehaviour: "timestamp-required",
+      schedule: ["at any time"],
       automergeSchedule: ["* 10-17 * * 2"],
     },
     {
@@ -80,6 +87,7 @@
       matchUpdateTypes: ["minor", "patch", "digest"],
       minimumReleaseAge: "7 days",
       minimumReleaseAgeBehaviour: "timestamp-required",
+      schedule: ["at any time"],
       automergeSchedule: ["* 10-17 * * 3"],
     },
     {
@@ -88,6 +96,7 @@
       matchUpdateTypes: ["patch", "digest"],
       minimumReleaseAge: "7 days",
       minimumReleaseAgeBehaviour: "timestamp-required",
+      schedule: ["at any time"],
       automergeSchedule: ["* 10-17 * * 4"],
     },
     {
@@ -97,11 +106,13 @@
       matchUpdateTypes: ["patch", "digest"],
       minimumReleaseAge: "7 days",
       minimumReleaseAgeBehaviour: "timestamp-required",
+      schedule: ["at any time"],
       automergeSchedule: ["* 10-17 * * 4"],
     },
     {
       description: "Cilium: manual. Its chart comes from quay.io, which publishes no release dates, so the 7-day wait cannot be enforced",
       matchDepNames: ["cilium", "quay.io/cilium/charts/cilium"],
+      schedule: ["at any time"],
       automerge: false,
     },
 
@@ -116,11 +127,13 @@
         "fluxcd/flux2", "flux2",
         "rancher/system-upgrade-controller",
       ],
+      schedule: ["at any time"],
       automerge: false,
     },
     {
       description: "Manual: Flux operator and instance charts",
       matchPackageNames: ["/controlplaneio-fluxcd/"],
+      schedule: ["at any time"],
       automerge: false,
     },
     {

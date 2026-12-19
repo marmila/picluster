@@ -118,6 +118,12 @@ only on **weekdays between 10:00 and 18:00 Europe/Rome**. Renovate does the merg
 A PR whose check fails stays open, with the failure on it: nothing broken is merged. Renovate tries again
 on the next run, and the weekly issue lists it.
 
+**When the PR is created.** Only the weekly bundle waits for Monday before 10:00 to open its PR. Vault,
+CloudNativePG, Istio, the CLI tools and the manual components (k3s, Longhorn, Cilium, Flux) have
+`schedule: ["at any time"]`, so their PR opens on the first Renovate run after the release age is reached,
+any day. Before 2026-12-19 they inherited the bundle's Monday window: a release that reached its 7 days
+after Monday morning got no PR all week (W51).
+
 ### When Renovate misses the window
 
 The hosted Renovate app runs when Mend schedules it, not on our clock. In W48, W49 and W50 (2026) it had
