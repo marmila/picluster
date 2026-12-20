@@ -8,7 +8,8 @@
 | `lan-gateway` (10.0.0.70, `LAN_GATEWAY_LOAD_BALANCER_IP`, wildcard cert `pi-cluster-tls`) | `kubernetes/platform/envoy-gateway/config/components/lan-gateway` |
 | Flux Kustomizations `trading-source` → `trading-app` → `trading-lan` | `kubernetes/clusters/prod/apps/trading-app.yaml` |
 | Generated secrets `trading/freqtrade`, `trading/freqtrade-jwt`, `trading/freqtrade-ws` | `terraform/vault/resources/secrets/trading.json` |
-| Hand-made secrets `trading/deploy-key`, `trading/okx` (live only) | Vault, created by hand (below) |
+| Deploy key `trading/deploy-key`, generated if absent | `ansible/tasks/load_trading_deploy_key_into_vault.yml` |
+| Hand-made secret `trading/okx` (live only) | Vault, created by hand |
 
 ## Access: LAN / WireGuard only
 
@@ -75,12 +76,11 @@ All go to ntfy like the other cluster alerts.
    '
    make configure-vault      # only if the plan shows adds you expect
    ```
-2. **Deploy key** (node1, where the Vault CLI is): read-only key for Flux.
+2. **Deploy key** (pimaster): read-only key for Flux. `make external-services` generates it when it is not in Vault, and never
+   replaces an existing one. To run only this stage: `make load-external-services-keys`. Copy the public key it prints; to
+   see it again (node1):
    ```bash
-   ssh-keygen -t ed25519 -N "" -C flux-trading-agent -f /tmp/trading-deploy
-   vault kv put -mount=secret trading/deploy-key identity=@/tmp/trading-deploy
-   cat /tmp/trading-deploy.pub        # copy the ssh-ed25519 line before the next command
-   shred -u /tmp/trading-deploy /tmp/trading-deploy.pub
+   (umask 077; vault kv get -mount=secret -field=identity trading/deploy-key > /tmp/k; ssh-keygen -y -f /tmp/k; shred -u /tmp/k)
    ```
    GitHub web: `marmila/trading-agent` → Settings → Deploy keys → Add deploy key, title `flux-picluster`,
    **Allow write access unchecked**. Not `gh repo deploy-key add`: that key is tied to the gh token.

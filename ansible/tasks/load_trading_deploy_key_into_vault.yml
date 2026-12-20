@@ -1,0 +1,81 @@
+---
+# Deploy key Flux uses to clone the private repo marmila/trading-agent (read-only):
+#   trading/deploy-key  { identity }   <- ed25519 key, generated only if absent
+# Without it neither trading bot is deployed. The other trading secrets come from terraform/vault;
+# trading/okx (real money, live only) is created by hand. See homelab-docs/trading-agent.md.
+
+# Only "no such secret" counts as absent. Any other error (Vault sealed, unreachable, no permission)
+# must stop here: generating a key then would replace the one registered on GitHub.
+- name: Check if the trading deploy key already exists in Vault
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ vault_addr }}"
+    token: "{{ vault_token }}"
+    validate_certs: "{{ not (enable_letsencrypt | default(false)) }}"
+    ca_cert: "{{ vault_cacert | default(omit) }}"
+    mount_point: secret
+    path: trading/deploy-key
+  register: trading_deploy_key_vault_secret
+  failed_when:
+    - trading_deploy_key_vault_secret.secret is not defined
+    - "'Invalid or missing path' not in (trading_deploy_key_vault_secret.msg | default(''))"
+
+- name: Generate the trading deploy key when not found in Vault
+  when: (trading_deploy_key_vault_secret.secret | default({})).identity | default('') | length == 0
+  block:
+    - name: Create a temporary directory for the trading deploy keypair
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: trading-deploy-key
+      register: trading_deploy_key_tmp
+
+    - name: Generate the trading ed25519 deploy keypair
+      community.crypto.openssh_keypair:
+        path: "{{ trading_deploy_key_tmp.path }}/identity"
+        type: ed25519
+        comment: "flux-trading-agent"
+      register: trading_deploy_keypair
+
+    - name: Read the generated trading private key
+      ansible.builtin.slurp:
+        src: "{{ trading_deploy_key_tmp.path }}/identity"
+      register: trading_deploy_key_private
+      no_log: true
+
+    - name: Store the trading deploy key (private) in Vault
+      community.hashi_vault.vault_write:
+        url: "{{ vault_addr }}"
+        token: "{{ vault_token }}"
+        validate_certs: "{{ not (enable_letsencrypt | default(false)) }}"
+        ca_cert: "{{ vault_cacert | default(omit) }}"
+        path: "secret/data/trading/deploy-key"
+        data:
+          data:
+            identity: "{{ trading_deploy_key_private.content | b64decode }}"
+      no_log: true
+
+    - name: Show the trading deploy public key to register on GitHub
+      ansible.builtin.debug:
+        msg: |
+          ACTION REQUIRED: register this deploy key on GitHub (one time).
+
+          A new read-only deploy key was generated and stored in Vault (secret/trading/deploy-key).
+          Flux cannot clone the private repo until its PUBLIC half is on GitHub:
+
+            marmila/trading-agent → Settings → Deploy keys → Add deploy key
+            (title: flux-picluster, "Allow write access" UNCHECKED; delete the old key with that title)
+
+          Public key to paste:
+
+            {{ trading_deploy_keypair.public_key }}
+
+  always:
+    - name: Remove the temporary trading keypair directory
+      ansible.builtin.file:
+        path: "{{ trading_deploy_key_tmp.path }}"
+        state: absent
+      when: trading_deploy_key_tmp.path is defined
+
+- name: Note that the trading deploy key is already present (left unchanged)
+  ansible.builtin.debug:
+    msg: "secret/trading/deploy-key already exists in Vault; not regenerated."
+  when: (trading_deploy_key_vault_secret.secret | default({})).identity | default('') | length > 0

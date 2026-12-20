@@ -35,6 +35,7 @@
               - MongoDB and Kafka passwords → auto-generated if not in Vault
           • Alertmanager notification URLs (ntfy, healthchecks.io) → read from ~/.secrets/alertmanager-notifications.ini
           • SRE triage agent (Claude token, ntfy topics) → read from ~/.secrets/sre-triage.ini, skipped if missing
+          • Trading bots: deploy key (ed25519) → auto-generated if not in Vault (register the public half on GitHub)
           • SMB-automation demo:
               - Anthropic API key → read from ~/.secrets/smb-automation-credentials.ini
               - oauth2 client-secret → auto-generated if not in Vault
@@ -110,6 +111,10 @@
     - name: Load SRE triage agent credentials
       ansible.builtin.include_tasks:
         file: tasks/load_sre_triage_into_vault.yml
+
+    - name: Load trading deploy key
+      ansible.builtin.include_tasks:
+        file: tasks/load_trading_deploy_key_into_vault.yml
 
     - name: Load SMB-automation demo credentials
       ansible.builtin.include_tasks:
