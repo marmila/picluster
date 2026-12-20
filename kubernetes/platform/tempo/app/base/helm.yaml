@@ -22,7 +22,10 @@ spec:
   chart:
     spec:
       chart: tempo-distributed
-      version: 1.64.0
+      # 2.x needs a one-time manual step from < 2.17.10: delete the tempo-memcached Service and
+      # orphan-delete its StatefulSet before the upgrade (clusterIP/StatefulSet spec are immutable).
+      # See the chart README "From Chart versions < 2.17.10". Done 2026-12-20.
+      version: 2.26.2
       sourceRef:
         kind: HelmRepository
         name: grafana-community
