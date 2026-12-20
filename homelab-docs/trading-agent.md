@@ -1,10 +1,5 @@
 # Trading agent (Freqtrade)
 
-Freqtrade bot running the TrendFollow4h strategy, later supervised by Claude. The bot's manifests, strategy and
-mode-switch scripts live in the **private** repo `marmila/trading-agent`; this repo only wires it in.
-Bot status, checklists, backtest results, the weekly routine and going live are documented **only in the private
-repo** (`README.md`, `docs/phase0-checklist.md`). This page covers the cluster side: access, alerts, network, rebuild.
-
 | What | Where |
 |---|---|
 | Bot manifests, strategy, `set-mode.sh` / `readiness.sh` / `kill-switch.sh` | `marmila/trading-agent` (`deploy/`, `scripts/`) |
@@ -13,7 +8,7 @@ repo** (`README.md`, `docs/phase0-checklist.md`). This page covers the cluster s
 | `lan-gateway` (10.0.0.70, `LAN_GATEWAY_LOAD_BALANCER_IP`, wildcard cert `pi-cluster-tls`) | `kubernetes/platform/envoy-gateway/config/components/lan-gateway` |
 | Flux Kustomizations `trading-source` → `trading-app` → `trading-lan` | `kubernetes/clusters/prod/apps/trading-app.yaml` |
 | Generated secrets `trading/freqtrade`, `trading/freqtrade-jwt`, `trading/freqtrade-ws` | `terraform/vault/resources/secrets/trading.json` |
-| Hand-made secrets `trading/deploy-key`, `trading/binance` (live only) | Vault, created by hand (below) |
+| Hand-made secrets `trading/deploy-key`, `trading/okx` (live only) | Vault, created by hand (below) |
 
 ## Access: LAN / WireGuard only
 
@@ -38,13 +33,16 @@ All go to ntfy like the other cluster alerts.
 | `WebEndpointDown` target `web-freqtrade` | critical | `https://freqtrade.../api/v1/ping` fails 5 min (blackbox, through `lan-gateway`) | `kubectl -n trading get pod`; if the pod is fine: `kubectl -n envoy-gateway-system get gateway lan-gateway` |
 | `FreqtradeDown` | critical | no available freqtrade pod for 10 min | `kubectl -n trading describe pod -l app.kubernetes.io/name=freqtrade`, then the drops command below |
 | `FreqtradeRestarting` | warning | 3+ restarts in 1 h | `kubectl -n trading logs deploy/freqtrade --previous --tail=30` |
+| `KubeJobFailed` job `freqtrade-healthcheck-*` | warning | hourly check failed: bot stopped or paused, or no fresh candles | `kubectl -n trading logs -l app.kubernetes.io/name=freqtrade-healthcheck --tail=3` |
 
 `KubePodCrashLooping`, `KubePodNotReady` and `KubeJobFailed` (backtest jobs) also cover the namespace.
 
 ## Network policy (Cilium, in `trading-agent/deploy/base/networkpolicy.yaml`)
 
-- **In:** port 8080 only from the `lan-gateway` Envoy pods, plus `host` / `remote-node` (kubelet probes).
-- **Out:** DNS, `*.binance.com` / `*.binance.vision` (443, 9443), `api.coingecko.com` (443).
+- **In:** port 8080 only from the `lan-gateway` Envoy pods, the health check and weekly report
+  jobs, plus `host` / `remote-node` (kubelet probes).
+- **Out:** DNS, `eea.okx.com` / `wseea.okx.com`, `api.coingecko.com`, `ntfy.sh` (all 443). Backtest jobs also
+  `*.binance.com` / `*.binance.vision` (public price history).
   Freqtrade calls CoinGecko at startup for the EUR display (`fiat_display_currency`); if it is blocked the
   API server never starts and the liveness probe kills the pod.
 - A new outbound host shows up as a drop. `hubble` is not installed on node2, run it in the Cilium agent of the
@@ -53,7 +51,7 @@ All go to ntfy like the other cluster alerts.
   NODE=$(kubectl -n trading get pod -l app.kubernetes.io/name=freqtrade -o jsonpath='{.items[0].spec.nodeName}')
   CIL=$(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName=$NODE -o name)
   kubectl -n kube-system exec $CIL -c cilium-agent -- hubble observe -n trading --verdict DROPPED --last 20
-  kubectl -n kube-system exec $CIL -c cilium-agent -- cilium-dbg fqdn cache list | grep -v binance   # name of a dropped IP
+  kubectl -n kube-system exec $CIL -c cilium-agent -- cilium-dbg fqdn cache list | grep -vE "okx|binance"   # name of a dropped IP
   ```
 - Do not try to allow LAN clients by CIDR on a LoadBalancer Service: traffic forwarded from the announcing node
   arrives with that node's `cilium_host` IP (pod CIDR) and is labelled `world`, so CIDR rules never match.
