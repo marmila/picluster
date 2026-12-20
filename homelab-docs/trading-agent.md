@@ -4,7 +4,7 @@
 |---|---|
 | Bot manifests, strategy, `set-mode.sh` / `readiness.sh` / `kill-switch.sh` | `marmila/trading-agent` (`deploy/`, `scripts/`) |
 | Flux source for the private repo + deploy key | `kubernetes/apps/trading/source/base` |
-| FreqUI HTTPRoute (HTTPS, LAN only) | `kubernetes/apps/trading/lan/base` on `lan-gateway` |
+| FreqUI HTTPRoutes, main and lab bot (HTTPS, LAN only) | `kubernetes/apps/trading/lan/base` on `lan-gateway` |
 | `lan-gateway` (10.0.0.70, `LAN_GATEWAY_LOAD_BALANCER_IP`, wildcard cert `pi-cluster-tls`) | `kubernetes/platform/envoy-gateway/config/components/lan-gateway` |
 | Flux Kustomizations `trading-source` → `trading-app` → `trading-lan` | `kubernetes/clusters/prod/apps/trading-app.yaml` |
 | Generated secrets `trading/freqtrade`, `trading/freqtrade-jwt`, `trading/freqtrade-ws` | `terraform/vault/resources/secrets/trading.json` |
@@ -12,7 +12,9 @@
 
 ## Access: LAN / WireGuard only
 
-FreqUI is on `https://freqtrade.homelab.marmilan.com` (`lan-gateway`, 10.0.0.70; public IONOS A record to that private IP, like the other homelab names), user `marco`, password from Vault:
+FreqUI is on `https://freqtrade.homelab.marmilan.com` (`lan-gateway`, 10.0.0.70; public IONOS A record to that private IP, like the other homelab names), user `marco`, password from Vault.
+The second bot (dry-run only) is on `https://freqtrade-lab.homelab.marmilan.com`, same login; FreqUI shows both after
+"Add new Bot" with that URL.
 
 ```bash
 vault kv get -mount=secret -field=password trading/freqtrade
@@ -82,7 +84,7 @@ All go to ntfy like the other cluster alerts.
    ```
    GitHub web: `marmila/trading-agent` → Settings → Deploy keys → Add deploy key, title `flux-picluster`,
    **Allow write access unchecked**. Not `gh repo deploy-key add`: that key is tied to the gh token.
-3. **DNS**: IONOS A record `freqtrade.homelab` → `10.0.0.70`, like the other homelab names. The laptop resolves
+3. **DNS**: IONOS A records `freqtrade.homelab` and `freqtrade-lab.homelab` → `10.0.0.70`, like the other homelab names. The laptop resolves
    through the router and public DNS; the node1 bind zone written by external-dns is not used there.
 4. **Check** (node2):
    ```bash
