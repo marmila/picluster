@@ -4,9 +4,9 @@ FROM node:26-bookworm-slim
 
 ARG TARGETARCH
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.345
+ARG CLAUDE_CODE_VERSION=2.1.352
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION=v1.37.4
+ARG KUBECTL_VERSION=v1.38.0
 # renovate: datasource=github-releases depName=fluxcd/flux2
 ARG FLUX_VERSION=v2.10.2
 
