@@ -3,3 +3,13 @@
 # Enabling creating of MongoDB resources in any namespace
 operator:
   watchNamespace: "*"
+  # Chart default requests 500m CPU but the operator uses <10m. That reservation blocked the
+  # second Longhorn instance-manager on node-esp-1/2 during upgrades (needs ~480m free, see
+  # homelab-docs/update-automation.md#longhorn-upgrades-check-cpu-room-first). Limits = chart defaults.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 200Mi
+    limits:
+      cpu: 1100m
+      memory: 1Gi
