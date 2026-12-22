@@ -25,6 +25,7 @@ spec:
   releaseName: istio-base
   targetNamespace: istio-system
   upgrade:
+    crds: CreateReplace
     remediation:
       retries: 3
       remediateLastFailure: true
