@@ -152,7 +152,7 @@ rustfs_server_version: 1.0.7
 # ricsanfre.rustfs role; needs deploy_rustfs.yml (restart).
 rustfs_server_env_extra: "RUSTFS_SCANNER_ENABLED=false"
 # renovate: datasource=github-releases depName=rustfs/cli
-rustfs_cli_version: v0.1.38
+rustfs_cli_version: v0.1.40
 
 # RustFS data dirs
 rustfs_server_datadirs:

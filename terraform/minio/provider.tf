@@ -4,7 +4,7 @@ terraform {
   required_providers {
     minio = {
       source  = "aminueza/minio"
-      version = "3.48.2"
+      version = "3.49.1"
     }
     vault = {
       source  = "hashicorp/vault"
