@@ -109,10 +109,9 @@ No alert or check of ours would have caught a modified collection.
 - [x] IOC check on the current runner (pimaster, 2026-12-29): collection versions match the table above, roles
   at the pinned versions, no `pwnfrag` / `exfilpoc` / `exfilprobe*` strings or namespaces under `~/.ansible`. Clean.
   This rules out the known attacker uploads, not a silent change to a legitimate archive (see Root Causes 2)
+- [x] GitHub Authorized OAuth Apps checked (2026-12-29): no "Ansible Galaxy" app, never signed in to Galaxy with GitHub. Nothing to revoke
 
 ### Open, now
-- [ ] If you ever signed in to galaxy.ansible.com with GitHub: revoke the "Ansible Galaxy" OAuth app
-  (GitHub → Settings → Applications → Authorized OAuth Apps)
 - [ ] **Only if the IOC check finds anything, or a collection we use is later named:** rotate what the
   runner holds: node SSH keys, kubeconfig, Vault tokens, RustFS/MinIO and Terraform backend credentials
 
