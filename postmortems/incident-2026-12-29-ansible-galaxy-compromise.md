@@ -119,9 +119,9 @@ No alert or check of ours would have caught a modified collection.
 
 ### Done when Galaxy came back
 - [x] Runner rebuilt (2027-01-01): OpenTofu 1.13.14, Helm 4.3.3, versions as pinned, IOC grep clean
+- [x] Held runner PRs merged (2027-01-01): kubectl 1.38.0 #1045, Velero CLI 1.18.5 #1047, Tempo 2.10.11 #1053. Runner rebuilt again, Tempo rolled out, laptop tools updated with `mise install`
 
 ### Open
-- [ ] Then the held W53 runner PRs: kubectl #1045, Velero CLI #1047, Tempo #1053
 
 ### Hardening (backlog)
 - [ ] Drop `--ignore-certs` from both Galaxy ARGs in `ansible-runner/Dockerfile`
