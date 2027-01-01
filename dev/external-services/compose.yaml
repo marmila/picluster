@@ -49,7 +49,7 @@ services:
     command: ["/data"]
 
   vault:
-    image: hashicorp/vault:2.2.2
+    image: hashicorp/vault:2.2.3
     container_name: dev-vault
     profiles: ["vault"]
     restart: unless-stopped
