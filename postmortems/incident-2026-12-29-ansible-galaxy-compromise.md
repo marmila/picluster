@@ -1,6 +1,6 @@
 # Incident: Ansible Galaxy compromise, ansible-runner built from Galaxy during the exposure window
 **Date:** 2026-12-29 (found), exposure window 2026-12-07 to 2026-12-26  
-**Status:** OPEN, low risk. IOC check of the current runner clean (2026-12-29). Waiting on Galaxy coming back.  
+**Status:** RESOLVED for us (2027-01-01): runner rebuilt from the restored Galaxy, same pinned versions, IOC check clean. Hardening items open.  
 **Impact:** No service impact. The ansible-runner image cannot be rebuilt while Galaxy is offline, so the
 W53 runner updates (OpenTofu 1.13.14, Helm 4.3.3, rustfs cli v0.1.40) are on hold. Supply-chain exposure of
 the runner is assessed as **low**: none of our pinned collection versions or roles is named as affected.
@@ -45,6 +45,8 @@ Times are UTC unless noted.
 | 2026-12-29 | W53 bundle (#1060) merged. `make ansible-runner-setup` on pimaster fails: `ricsanfre.security was NOT installed successfully ... HTTP Code: 503` on all 3 retries. Old runner container still in use |
 | 2026-12-29 | Breach identified as the cause. Exposure reviewed, rebuild put on hold |
 | 2026-12-29 | IOC check on the current runner: collection versions as pinned, all 14 roles installed 2026-12-21 17:58 at the pinned versions, no `pwnfrag`/`exfil*` strings or namespaces. Clean |
+| 2026-12-30 | Galaxy downloads reported restored, with limited functionality (TechNet Experts; not yet confirmed by a community notice at the time) |
+| 2027-01-01 | Galaxy API answers 200. Runner rebuilt on pimaster: OpenTofu 1.13.14, Helm 4.3.3, all 7 collections and 14 roles on the pinned versions, IOC grep clean, `external_services.yml` syntax check clean |
 
 ---
 
@@ -115,8 +117,10 @@ No alert or check of ours would have caught a modified collection.
 - [ ] **Only if the IOC check finds anything, or a collection we use is later named:** rotate what the
   runner holds: node SSH keys, kubeconfig, Vault tokens, RustFS/MinIO and Terraform backend credentials
 
-### Open, when Galaxy is back and declared clean
-- [ ] Rebuild the runner (`make ansible-runner-setup`) and check OpenTofu 1.13.14 and Helm 4.3.3
+### Done when Galaxy came back
+- [x] Runner rebuilt (2027-01-01): OpenTofu 1.13.14, Helm 4.3.3, versions as pinned, IOC grep clean
+
+### Open
 - [ ] Then the held W53 runner PRs: kubectl #1045, Velero CLI #1047, Tempo #1053
 
 ### Hardening (backlog)
