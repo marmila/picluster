@@ -5,7 +5,13 @@
 # The more specific selectors take precedence over the namespace-wide
 # kafka-strict PeerAuthentication.
 ---
-# Kafka broker JMX Prometheus exporter metrics (port 9404)
+# Kafka broker pods: JMX Prometheus exporter metrics (9404) and the plain SASL listener (9092).
+# 9092: Kafka clients outside the mesh (fluentd in `fluent`, threatmap-backend in `threatmap`)
+# connect in plaintext; Kafka still requires a SCRAM-SHA-512 login on that port. Without this,
+# ztunnel rejects them ("explicitly denied by ... kafka-broker-metrics-permissive"), which
+# happened after the 2027-01-02 cluster reboot.
+# Keep every broker port exception in THIS resource: when two workload-level PeerAuthentications
+# select the same pods, Istio applies only the oldest one.
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
@@ -17,6 +23,8 @@ spec:
       strimzi.io/kind: Kafka
   portLevelMtls:
     "9404":
+      mode: PERMISSIVE
+    "9092":
       mode: PERMISSIVE
 ---
 # Entity Operator health check / metrics (port 8081)
